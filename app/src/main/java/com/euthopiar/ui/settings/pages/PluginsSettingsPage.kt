@@ -113,6 +113,9 @@ fun PluginsSettingsPage(
     val testingIds by viewModel.testingPluginIds.collectAsState()
     val healthMap by viewModel.pluginHealthMap.collectAsState()
     val p2pStreamsEnabled by viewModel.p2pStreamsEnabled.collectAsState()
+    val searchPluginsAndAddons by viewModel.searchPluginsAndAddons.collectAsState()
+    val includeAdultResults by viewModel.includeAdultResults.collectAsState()
+    val isKidsProfile by viewModel.isKidsProfile.collectAsState()
     val hasActiveDebrid by viewModel.hasActiveDebrid.collectAsState()
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { PluginsTab.entries.size })
@@ -618,6 +621,40 @@ fun PluginsSettingsPage(
                                 )
                             }
 
+                            // Search Sources: include plugins & addons in global search (TMDB only by default)
+                            item {
+                                SearchPreferenceToggleCard(
+                                    title = "Search plugins & addons",
+                                    subtitle = if (searchPluginsAndAddons) {
+                                        "Search queries TMDB plus installed plugins & addons (slower)"
+                                    } else {
+                                        "Search uses TMDB only; plugins & addons still provide streams"
+                                    },
+                                    checked = searchPluginsAndAddons,
+                                    onToggle = { enabled ->
+                                        try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
+                                        viewModel.setSearchPluginsAndAddons(enabled)
+                                    }
+                                )
+                            }
+
+                            // Search: include adult titles in TMDB results (off by default, hidden for kids)
+                            if (!isKidsProfile) item {
+                                SearchPreferenceToggleCard(
+                                    title = "Include adult results",
+                                    subtitle = if (includeAdultResults) {
+                                        "Adult titles from TMDB are shown in search"
+                                    } else {
+                                        "Adult titles are hidden from search"
+                                    },
+                                    checked = includeAdultResults,
+                                    onToggle = { enabled ->
+                                        try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
+                                        viewModel.setIncludeAdultResults(enabled)
+                                    }
+                                )
+                            }
+
                             // Section: INSTALLED · X with Update all action
                             item {
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -928,6 +965,40 @@ fun PluginsSettingsPage(
                                     onToggle = { enabled ->
                                         try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
                                         viewModel.setP2pStreamsEnabled(enabled)
+                                    }
+                                )
+                            }
+
+                            // Search Sources: include plugins & addons in global search (TMDB only by default)
+                            item {
+                                SearchPreferenceToggleCard(
+                                    title = "Search plugins & addons",
+                                    subtitle = if (searchPluginsAndAddons) {
+                                        "Search queries TMDB plus installed plugins & addons (slower)"
+                                    } else {
+                                        "Search uses TMDB only; plugins & addons still provide streams"
+                                    },
+                                    checked = searchPluginsAndAddons,
+                                    onToggle = { enabled ->
+                                        try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
+                                        viewModel.setSearchPluginsAndAddons(enabled)
+                                    }
+                                )
+                            }
+
+                            // Search: include adult titles in TMDB results (off by default, hidden for kids)
+                            if (!isKidsProfile) item {
+                                SearchPreferenceToggleCard(
+                                    title = "Include adult results",
+                                    subtitle = if (includeAdultResults) {
+                                        "Adult titles from TMDB are shown in search"
+                                    } else {
+                                        "Adult titles are hidden from search"
+                                    },
+                                    checked = includeAdultResults,
+                                    onToggle = { enabled ->
+                                        try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
+                                        viewModel.setIncludeAdultResults(enabled)
                                     }
                                 )
                             }
@@ -1912,6 +1983,51 @@ private fun P2pStreamPreferenceCard(
 
         PluginsGlassToggle(
             checked = p2pEnabled,
+            onCheckedChange = onToggle
+        )
+    }
+}
+
+@Composable
+private fun SearchPreferenceToggleCard(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ShapeL)
+            .background(EuthopiarColors.SurfaceLow)
+            .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeL)
+            .pluginsPressable(role = Role.Switch) { onToggle(!checked) }
+            .padding(horizontal = Dimens.spacing16, vertical = Dimens.spacing12),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spacing12)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacing2)
+        ) {
+            Text(
+                text = title,
+                style = AppTypography.bodyMedium.copy(
+                    color = EuthopiarColors.TextWhite96,
+                    fontWeight = FontWeight.Medium
+                )
+            )
+            Text(
+                text = subtitle,
+                style = AppTypography.bodySmall.copy(
+                    color = EuthopiarColors.TextWhite54
+                )
+            )
+        }
+
+        PluginsGlassToggle(
+            checked = checked,
             onCheckedChange = onToggle
         )
     }

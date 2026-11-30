@@ -238,6 +238,24 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         keywords = listOf("p2p", "torrent", "magnet", "disable p2p", "direct streams", "swarm"),
         icon = Icons.Outlined.Hub
     ),
+    SettingsSearchEntry(
+        id = "search_plugins_and_addons",
+        title = "Search Plugins & Addons",
+        description = "Include installed plugins and addons in search results (TMDB only by default)",
+        category = SettingsCategory.Ecosystem,
+        page = SettingsPage.Plugins,
+        keywords = listOf("search", "search sources", "tmdb", "plugins", "addons", "results"),
+        icon = Icons.Outlined.Search
+    ),
+    SettingsSearchEntry(
+        id = "include_adult_results",
+        title = "Include Adult Results",
+        description = "Show adult titles from TMDB in search results (off by default)",
+        category = SettingsCategory.Ecosystem,
+        page = SettingsPage.Plugins,
+        keywords = listOf("adult", "nsfw", "18+", "mature", "explicit", "include adult", "search"),
+        icon = Icons.Outlined.Search
+    ),
 
     // Storage & Cache
     SettingsSearchEntry(

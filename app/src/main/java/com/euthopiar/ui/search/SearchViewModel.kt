@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -50,6 +51,14 @@ class SearchViewModel(
 
     private val preferencesRepository = PreferencesRepository.getInstance(application)
     private val profileManager = ProfileManager.getInstance(application)
+
+    private suspend fun searchPluginsAndAddons(): Boolean =
+        preferencesRepository.searchPluginsAndAddons.first()
+
+    /** Kids profiles never get adult results, regardless of the shared setting. */
+    private suspend fun includeAdultResults(): Boolean =
+        !profileManager.activeProfile.value.isKidsProfile &&
+            preferencesRepository.includeAdultResults.first()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val recentSearches: StateFlow<List<String>> = profileManager.activeProfile
@@ -240,7 +249,7 @@ class SearchViewModel(
             }
             try {
                 val results = withTimeoutOrNull(15000L) {
-                    repository.search(trimmed, isGlobal = true)
+                    repository.search(trimmed, isGlobal = true, includePluginsAndAddons = searchPluginsAndAddons(), includeAdult = includeAdultResults())
                 } ?: emptyList()
                 isRefining.value = false
                 if (results.isEmpty()) {
@@ -289,7 +298,7 @@ class SearchViewModel(
                 }
                 try {
                     val results = withTimeoutOrNull(15000L) {
-                        repository.search(clean, isGlobal = true)
+                        repository.search(clean, isGlobal = true, includePluginsAndAddons = searchPluginsAndAddons(), includeAdult = includeAdultResults())
                     } ?: emptyList()
                     isRefining.value = false
                     if (results.isEmpty()) {
