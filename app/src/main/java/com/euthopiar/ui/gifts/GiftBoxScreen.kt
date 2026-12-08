@@ -1,11 +1,15 @@
 package com.euthopiar.ui.gifts
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,24 +18,33 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Coffee
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,9 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -58,19 +69,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.euthopiar.core.BuildConfig as CoreBuildConfig
 import com.euthopiar.core.gifts.CosmeticSanitizer
 import com.euthopiar.core.gifts.CosmeticSlot
+import com.euthopiar.core.gifts.EntitlementSnapshot
 import com.euthopiar.core.gifts.GiftApiException
 import com.euthopiar.core.gifts.GiftEntitlement
 import com.euthopiar.core.gifts.GiftGrantRecord
 import com.euthopiar.core.gifts.GiftStatus
+import com.euthopiar.core.gifts.UnlockedCosmeticItem
+import com.euthopiar.data.common.DonationConfig
 import com.euthopiar.data.gifts.GiftManager
 import com.euthopiar.data.gifts.GiftRedeemOutcome
 import com.euthopiar.data.gifts.LocalEntitlements
 import com.euthopiar.data.gifts.PixelArtCatalog
+import com.euthopiar.data.profile.ProfileManager
 import com.euthopiar.data.profile.ProfileRepository
+import com.euthopiar.data.preferences.GlassStyle
 import com.euthopiar.data.sync.supabase.SupabaseSyncManager
+import com.euthopiar.ui.components.EuthopiarGlassDialog
+import com.euthopiar.ui.components.IsolateSeparateWindowOverlayLocals
+import com.euthopiar.ui.profile.AvatarWithThinRing
+import com.euthopiar.ui.profile.GiftedAvatarThumbnail
 import com.euthopiar.ui.profile.HairlineDivider
 import com.euthopiar.ui.settings.components.OpenSettingsSectionHeader
 import com.euthopiar.ui.settings.components.SettingsScaffold
@@ -78,16 +100,27 @@ import com.euthopiar.ui.settings.components.SettingsTokens
 import com.euthopiar.ui.settings.components.settingsGlass
 import com.euthopiar.ui.theme.AppFontFamily
 import com.euthopiar.ui.theme.AppGlassTypography
+import com.euthopiar.ui.theme.ApplyWindowBlurEffect
 import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
+import com.euthopiar.ui.theme.EuthopiarLiquidGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
+import com.euthopiar.ui.theme.GoldAccent
+import com.euthopiar.ui.theme.LocalAmoledMode
+import com.euthopiar.ui.theme.LocalGlassStyle
 import com.euthopiar.ui.theme.ShapeCard
+import com.euthopiar.ui.theme.ShapeDialog
 import com.euthopiar.ui.theme.ShapeFull
+import com.euthopiar.ui.theme.ShapeL
 import com.euthopiar.ui.theme.ShapeM
-import com.euthopiar.ui.theme.ShapeS
+import com.euthopiar.ui.theme.adaptiveGlassPressable
+import com.euthopiar.ui.theme.euthopiarGlassCard
+import com.euthopiar.ui.theme.glassElevationShadow
 import com.euthopiar.ui.theme.pressable
+import com.euthopiar.ui.theme.tabularNumbers
 import com.euthopiar.ui.util.findActivity
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -103,6 +136,7 @@ fun GiftBoxScreen(
     val coroutineScope = rememberCoroutineScope()
     val syncManager = remember(context) { SupabaseSyncManager.getInstance(context) }
     val giftManager = remember(context) { GiftManager.getInstance(context) }
+    val profileManager = remember(context) { ProfileManager.getInstance(context) }
 
     val session by syncManager.sessionFlow.collectAsState()
     val entitlements = LocalEntitlements.current
@@ -110,14 +144,17 @@ fun GiftBoxScreen(
     val pendingCode by giftManager.pendingGiftCode.collectAsState()
     val isSyncing by giftManager.isSyncing.collectAsState()
     val clockTampered by giftManager.clockTamperDetected.collectAsState()
+    val supportersWall by giftManager.supportersWall.collectAsState()
+    val activeProfile by profileManager.activeProfile.collectAsState()
     val profiles by ProfileRepository.profiles.collectAsState()
 
     var codeInput by remember { mutableStateOf("") }
     var codeStatusMessage by remember { mutableStateOf<String?>(null) }
     var codeIsError by remember { mutableStateOf(false) }
     var isRedeeming by remember { mutableStateOf(false) }
+    var redeemCodeExpanded by remember { mutableStateOf(false) }
+    var hadPendingCode by remember { mutableStateOf(!pendingCode.isNullOrBlank()) }
 
-    var bmacClaimExpanded by remember { mutableStateOf(false) }
     var bmacEmailInput by remember { mutableStateOf("") }
     var bmacIdInput by remember { mutableStateOf("") }
     var bmacStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -126,12 +163,28 @@ fun GiftBoxScreen(
 
     var equipDialogGrant by remember { mutableStateOf<GiftGrantRecord?>(null) }
     var choicePickerGrant by remember { mutableStateOf<GiftGrantRecord?>(null) }
+    var quickEquipCosmetic by remember { mutableStateOf<UnlockedCosmeticItem?>(null) }
+    var showBmacClaimDialog by remember { mutableStateOf(false) }
     var pendingTransferConfirm by remember { mutableStateOf<Pair<String, String>?>(null) }
     var unwrappingGrantId by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(Unit) {
+        if (CoreBuildConfig.IS_SIDELOAD_BUILD && supportersWall == null) {
+            giftManager.refreshSupportersWall(syncManager.giftClient)
+        }
+    }
+
     LaunchedEffect(pendingCode) {
-        if (!pendingCode.isNullOrBlank() && codeInput.isBlank()) {
-            codeInput = pendingCode.orEmpty()
+        val saved = pendingCode
+        if (!saved.isNullOrBlank()) {
+            hadPendingCode = true
+            if (codeInput.isBlank()) {
+                codeInput = saved
+            }
+            redeemCodeExpanded = true
+        } else if (hadPendingCode) {
+            hadPendingCode = false
+            codeInput = ""
         }
     }
 
@@ -139,6 +192,85 @@ fun GiftBoxScreen(
         val uid = session?.userId
         if (!uid.isNullOrBlank()) {
             giftManager.syncWithServer(syncManager.giftClient, uid, forceRefresh = false)
+        }
+    }
+
+    fun openBuyMeACoffee() {
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DonationConfig.BUY_ME_A_COFFEE_URL)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            runCatching {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText("Buy Me a Coffee Link", DonationConfig.BUY_ME_A_COFFEE_URL)
+                )
+                onShowMessage("Buy Me a Coffee link copied to clipboard")
+            }.onFailure {
+                onShowMessage("Unable to open Buy Me a Coffee")
+            }
+        }
+    }
+
+    fun startGoogleSignIn() {
+        val hostActivity = activity
+        if (hostActivity != null) {
+            coroutineScope.launch {
+                val signRes = syncManager.signInWithGoogle(hostActivity)
+                if (signRes.isFailure) {
+                    onShowMessage(signRes.exceptionOrNull()?.message ?: "Google sign-in failed")
+                }
+            }
+        } else {
+            onShowMessage("Sign in from Settings -> Google Account")
+        }
+    }
+
+    fun refreshGifts() {
+        val uid = session?.userId ?: return
+        coroutineScope.launch {
+            val res = giftManager.syncWithServer(syncManager.giftClient, uid, forceRefresh = true)
+            res.exceptionOrNull()?.let { err ->
+                val code = (err as? GiftApiException)?.code ?: ""
+                onShowMessage(GiftManager.humanizeGiftError(code, err.message))
+            }
+        }
+    }
+
+    fun submitCodeRedemption() {
+        if (codeInput.isBlank() || isRedeeming) return
+        val normalized = CosmeticSanitizer.normalizeGiftCode(codeInput)
+        isRedeeming = true
+        coroutineScope.launch {
+            val outcome = giftManager.redeemCodeOrStash(
+                giftClient = if (session != null) syncManager.giftClient else null,
+                rawCode = normalized,
+                currentUserId = session?.userId,
+                offerGlobalEquipPrompt = false,
+            )
+            isRedeeming = false
+            when (outcome) {
+                is GiftRedeemOutcome.Redeemed -> {
+                    codeInput = ""
+                    codeIsError = false
+                    codeStatusMessage = "Unlocked ${outcome.grant.title}!"
+                    if (outcome.grant.hasPendingChoices) {
+                        choicePickerGrant = outcome.grant
+                    } else if (outcome.grant.hasEquippableCosmetics()) {
+                        equipDialogGrant = outcome.grant
+                    }
+                }
+                is GiftRedeemOutcome.StashedPendingSignIn -> {
+                    codeIsError = false
+                    codeStatusMessage = "Saved code ${outcome.normalizedCode}. Sign in with Google to claim it."
+                }
+                is GiftRedeemOutcome.Failed -> {
+                    codeIsError = true
+                    codeStatusMessage = outcome.message
+                }
+            }
         }
     }
 
@@ -155,248 +287,72 @@ fun GiftBoxScreen(
         grants.filter { it.statusEnum == GiftStatus.REVOKED || (it.statusEnum == GiftStatus.ACTIVE && !it.isCurrentlyEffective(nowMs)) }
     }
 
+    val unlockedBanners = remember(entitlements) {
+        entitlements.unlockedPixelBanners().distinctBy {
+            CosmeticSanitizer.sanitizeCosmeticKey(it.key) ?: it.key.trim().lowercase()
+        }
+    }
+    val unlockedAvatars = remember(entitlements) {
+        entitlements.unlockedAvatars().distinctBy {
+            CosmeticSanitizer.sanitizeCosmeticKey(it.key) ?: it.key.trim().lowercase()
+        }
+    }
+    val isSupporterOrCollector = entitlements.hasAnyCosmetics || activeGrants.isNotEmpty()
+
+    val supportersTotal = (supportersWall?.membersCount ?: 0) + (supportersWall?.donatorsCount ?: 0)
+    val supportersSummary = remember(supportersTotal) {
+        if (supportersTotal > 0) "Join $supportersTotal supporters on the wall" else null
+    }
+    val currentSession = session
+
     SettingsScaffold(
         title = "Creator Gift Box",
         onBack = onBack,
-        modifier = modifier
+        modifier = modifier,
     ) { hazeState ->
-        // 1. Verified Google Identity Status Card
-        val currentSession = session
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ShapeCard)
-                .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                .padding(Dimens.spacing16)
-        ) {
-            if (currentSession == null) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF46D2FF).copy(alpha = 0.14f))
-                                .border(EuthopiarGlassTokens.HairlineWidth, Color(0xFF46D2FF).copy(alpha = 0.45f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.VerifiedUser,
-                                contentDescription = null,
-                                tint = Color(0xFF46D2FF),
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(Dimens.spacing12))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Google Sign-In Required",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp,
-                                    color = Color.White
-                                )
-                            )
-                            Text(
-                                text = "Only your Google account can unwrap creator gifts and keep unlocked items synced across installs.",
-                                style = AppGlassTypography.caption
-                            )
-                        }
-                    }
-
-                    if (!pendingCode.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "Code $pendingCode is saved and will claim automatically when you sign in.",
-                            style = AppGlassTypography.caption.copy(color = Color(0xFF6EF2B7))
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                            .clip(ShapeFull)
-                            .background(Color.White)
-                            .pressable(
-                                scaleDown = EuthopiarMotionTokens.PressScaleLarge,
-                                role = Role.Button,
-                                onClick = {
-                                    val hostActivity = activity
-                                    if (hostActivity != null) {
-                                        coroutineScope.launch {
-                                            val signRes = syncManager.signInWithGoogle(hostActivity)
-                                            if (signRes.isFailure) {
-                                                onShowMessage(signRes.exceptionOrNull()?.message ?: "Google sign-in failed")
-                                            }
-                                        }
-                                    } else {
-                                        onShowMessage("Sign in from Settings -> Google Account")
-                                    }
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Sign in with Google to Unlock",
-                            style = TextStyle(
-                                fontFamily = AppFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                                color = EuthopiarColors.TextDark
-                            )
-                        )
-                    }
-                }
-            } else {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = currentSession.email ?: "Verified Google Account",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp,
-                                    color = Color.White
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (clockTampered) {
-                                    "Device clock mismatch detected — tap Refresh to verify"
-                                } else {
-                                    "Verified vault · Rev v${entitlements.entitlementVersion}"
-                                },
-                                style = AppGlassTypography.caption.copy(
-                                    color = if (clockTampered) Color(0xFFFFB84D) else EuthopiarColors.TextWhite54
-                                )
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(Dimens.minTouchTarget)
-                                .clip(CircleShape)
-                                .pressable(
-                                    scaleDown = EuthopiarMotionTokens.PressScaleCompact,
-                                    role = Role.Button,
-                                    onClickLabel = "Refresh Gift Box",
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            val res = giftManager.syncWithServer(
-                                                syncManager.giftClient,
-                                                currentSession.userId,
-                                                forceRefresh = true
-                                            )
-                                            res.exceptionOrNull()?.let { err ->
-                                                val code = (err as? GiftApiException)?.code ?: ""
-                                                onShowMessage(GiftManager.humanizeGiftError(code, err.message))
-                                            }
-                                        }
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isSyncing) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = "Refresh",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    if (entitlements.unlockedBadges.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            entitlements.unlockedBadges.forEach { badge ->
-                                Row(
-                                    modifier = Modifier
-                                        .clip(ShapeFull)
-                                        .background(Color(0xFF6EF2B7).copy(alpha = 0.14f))
-                                        .border(EuthopiarGlassTokens.HairlineWidth, Color(0xFF6EF2B7).copy(alpha = 0.45f), ShapeFull)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = Color(0xFF6EF2B7),
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = badge.label.ifBlank { badge.key },
-                                        style = TextStyle(
-                                            fontFamily = AppFontFamily,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 11.sp,
-                                            color = Color.White
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(Dimens.spacing20))
-
-        // 2. Waiting to Unwrap Direct Drops
+        // Unopened Direct Drops (Always First When Available)
         if (unopenedGrants.isNotEmpty()) {
             OpenSettingsSectionHeader(title = "Waiting to unwrap (${unopenedGrants.size})")
             Spacer(modifier = Modifier.height(Dimens.spacing8))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 unopenedGrants.forEach { grant ->
-                    val accent = categoryAccentColor(grant.categoryEnum, grant.presentation.accentHex)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(ShapeCard)
                             .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                            .border(EuthopiarGlassTokens.HairlineWidth, accent.copy(alpha = 0.55f), ShapeCard)
-                            .padding(Dimens.spacing16)
+                            .border(EuthopiarGlassTokens.HairlineWidth, GoldAccent.copy(alpha = 0.50f), ShapeCard)
+                            .padding(Dimens.spacing16),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = categoryDisplayBadge(grant.categoryEnum, grant.presentation.badgeText).uppercase(),
                                 style = AppGlassTypography.caption.copy(
-                                    color = accent,
+                                    color = GoldAccent,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp
-                                )
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.6.sp,
+                                ),
                             )
                             Spacer(modifier = Modifier.height(Dimens.spacing4))
                             Text(
                                 text = grant.title,
-                                style = AppGlassTypography.sheetTitle.copy(fontSize = 16.sp)
+                                style = AppGlassTypography.sheetTitle.copy(fontSize = 17.sp),
                             )
                             if (!grant.creatorNote.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(Dimens.spacing4))
+                                Spacer(modifier = Modifier.height(Dimens.spacing8))
                                 Text(
                                     text = "\"${grant.creatorNote}\"",
-                                    style = AppGlassTypography.caption.copy(color = EuthopiarColors.TextWhite88)
+                                    style = AppGlassTypography.caption.copy(
+                                        color = EuthopiarColors.TextWhite88,
+                                        fontSize = 12.sp,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(ShapeM)
+                                        .background(Color.White.copy(alpha = 0.05f))
+                                        .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, ShapeM)
+                                        .padding(horizontal = Dimens.spacing12, vertical = 10.dp),
                                 )
                             }
                             Spacer(modifier = Modifier.height(Dimens.spacing12))
@@ -414,15 +370,22 @@ fun GiftBoxScreen(
                                                 choicePickerGrant = grant
                                                 return@pressable
                                             }
-                                            val uid = session?.userId ?: return@pressable
+                                            val uid = currentSession?.userId ?: return@pressable
                                             if (unwrappingGrantId != null) return@pressable
                                             unwrappingGrantId = grant.id
                                             coroutineScope.launch {
-                                                val res = giftManager.unboxGift(syncManager.giftClient, grant.id, uid)
+                                                val res = giftManager.unboxGift(
+                                                    giftClient = syncManager.giftClient,
+                                                    grantId = grant.id,
+                                                    currentUserId = uid,
+                                                    offerGlobalEquipPrompt = false,
+                                                )
                                                 unwrappingGrantId = null
                                                 res.fold(
                                                     onSuccess = { opened ->
-                                                        if (opened.entitlements.any { it is GiftEntitlement.CosmeticUnlock }) {
+                                                        if (opened.hasPendingChoices) {
+                                                            choicePickerGrant = opened
+                                                        } else if (opened.hasEquippableCosmetics()) {
                                                             equipDialogGrant = opened
                                                         } else {
                                                             onShowMessage("Unwrapped ${opened.title}")
@@ -435,12 +398,12 @@ fun GiftBoxScreen(
                                                         } else {
                                                             onShowMessage(GiftManager.humanizeGiftError(c, err.message))
                                                         }
-                                                    }
+                                                    },
                                                 )
                                             }
-                                        }
+                                        },
                                     ),
-                                contentAlignment = Alignment.Center
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = when {
@@ -452,8 +415,8 @@ fun GiftBoxScreen(
                                         fontFamily = AppFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 13.sp,
-                                        color = EuthopiarColors.TextDark
-                                    )
+                                        color = EuthopiarColors.TextDark,
+                                    ),
                                 )
                             }
                         }
@@ -463,421 +426,473 @@ fun GiftBoxScreen(
             Spacer(modifier = Modifier.height(Dimens.spacing20))
         }
 
-        // 3. Redeem Gift Code
-        OpenSettingsSectionHeader(title = "Redeem secret code")
-        Spacer(modifier = Modifier.height(Dimens.spacing8))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ShapeCard)
-                .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                .padding(Dimens.spacing16)
-        ) {
-            Text(
-                text = "Enter a Creator or Community drop code (e.g. EUTH-7K9P-M2XQ-4VTR).",
-                style = AppGlassTypography.caption
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            GiftMonochromeInputBox(
-                value = codeInput,
-                onValueChange = {
-                    codeInput = it.uppercase()
-                    codeStatusMessage = null
+        if (isSupporterOrCollector) {
+            // STATE A — Supporter / Collector Mode
+            SupporterShowcaseHeroCard(
+                activeProfileName = activeProfile.name,
+                activeProfileAvatarId = activeProfile.avatarId,
+                equippedBannerKey = activeProfile.equippedPixelBannerKey()
+                    ?.takeIf { entitlements.hasCosmetic(CosmeticSlot.PIXEL_BANNER, it) },
+                unlockedBanners = unlockedBanners,
+                unlockedAvatarsCount = unlockedAvatars.size,
+                entitlements = entitlements,
+                userEmail = currentSession?.email,
+                isSignedIn = currentSession != null,
+                isSyncing = isSyncing,
+                clockTampered = clockTampered,
+                hazeState = hazeState,
+                onRefreshClick = {
+                    if (currentSession != null) refreshGifts() else startGoogleSignIn()
                 },
-                placeholder = "EUTH-XXXX-XXXX-XXXX",
-                monospace = true
+                onEquipHeroBanner = { bannerKey ->
+                    val currentOwner = ProfileRepository.findProfileWearingCosmetic(
+                        slot = CosmeticSlot.PIXEL_BANNER.wireName,
+                        key = bannerKey,
+                        excludeProfileId = activeProfile.id,
+                    )
+                    val matchingItem = unlockedBanners.firstOrNull { it.key == bannerKey }
+                    if (currentOwner != null && matchingItem != null) {
+                        quickEquipCosmetic = matchingItem
+                    } else {
+                        ProfileRepository.equipCosmeticExclusive(
+                            activeProfile.id,
+                            CosmeticSlot.PIXEL_BANNER.wireName,
+                            bannerKey,
+                        )
+                        val title = matchingItem?.label ?: PixelArtCatalog.resolveBanner(bannerKey).title
+                        onShowMessage("Equipped $title on ${activeProfile.name}")
+                    }
+                },
             )
 
-            AnimatedVisibility(visible = !codeStatusMessage.isNullOrBlank()) {
-                Column {
-                    Spacer(modifier = Modifier.height(Dimens.spacing8))
-                    Text(
-                        text = codeStatusMessage.orEmpty(),
-                        style = AppGlassTypography.caption.copy(
-                            color = if (codeIsError) Color(0xFFFF7A7A) else Color(0xFF6EF2B7)
-                        )
-                    )
-                }
-            }
+            // A2. Interactive Unlocked Wardrobe
+            if (unlockedBanners.isNotEmpty() || unlockedAvatars.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(Dimens.spacing20))
+                OpenSettingsSectionHeader(title = "Your collection")
+                Spacer(modifier = Modifier.height(Dimens.spacing8))
 
-            Spacer(modifier = Modifier.height(Dimens.spacing12))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                    .clip(ShapeFull)
-                    .background(if (codeInput.isBlank()) Color.White.copy(alpha = 0.25f) else Color.White)
-                    .pressable(
-                        scaleDown = EuthopiarMotionTokens.PressScaleLarge,
-                        role = Role.Button,
-                        onClick = {
-                            if (codeInput.isBlank() || isRedeeming) return@pressable
-                            val normalized = CosmeticSanitizer.normalizeGiftCode(codeInput)
-                            isRedeeming = true
-                            coroutineScope.launch {
-                                val outcome = giftManager.redeemCodeOrStash(
-                                    giftClient = if (session != null) syncManager.giftClient else null,
-                                    rawCode = normalized,
-                                    currentUserId = session?.userId,
-                                )
-                                isRedeeming = false
-                                when (outcome) {
-                                    is GiftRedeemOutcome.Redeemed -> {
-                                        codeInput = ""
-                                        codeIsError = false
-                                        codeStatusMessage = "Unlocked ${outcome.grant.title}!"
-                                        if (outcome.grant.entitlements.any { it is GiftEntitlement.CosmeticUnlock }) {
-                                            equipDialogGrant = outcome.grant
+                if (unlockedBanners.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(GoldAccent),
+                            )
+                            Text(
+                                text = "Pixel scenes",
+                                style = AppGlassTypography.sectionLabel,
+                            )
+                            Text(
+                                text = "${unlockedBanners.size}",
+                                style = AppGlassTypography.caption.tabularNumbers().copy(
+                                    fontSize = 11.sp,
+                                    color = GoldAccent.copy(alpha = 0.85f),
+                                ),
+                            )
+                        }
+                        Text(
+                            text = "Tap to equip",
+                            style = AppGlassTypography.caption.copy(
+                                fontSize = 11.sp,
+                                color = EuthopiarColors.TextWhite45,
+                            ),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        itemsIndexed(
+                            items = unlockedBanners,
+                            key = { idx, item -> "vault_banner_${item.key}_$idx" },
+                        ) { _, item ->
+                            val wornBy = profiles.firstOrNull { it.equippedPixelBannerKey() == item.key }
+                            val isOnActive = wornBy?.id == activeProfile.id
+                            val resolvedMeta = remember(item.key, item.label) {
+                                PixelArtCatalog.resolveBanner(item.key, item.label)
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .width(216.dp)
+                                    .clip(ShapeL)
+                                    .background(Color(0xFF101117))
+                                    .border(
+                                        width = if (isOnActive) 1.5.dp else EuthopiarGlassTokens.HairlineWidth,
+                                        color = if (isOnActive) Color.White else EuthopiarGlassTokens.HairlineBorder,
+                                        shape = ShapeL,
+                                    )
+                                    .pressable(
+                                        scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                        role = Role.Button,
+                                        onClick = { quickEquipCosmetic = item },
+                                    ),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(70.dp),
+                                ) {
+                                    PixelArtBannerBackdrop(
+                                        bannerKey = item.key,
+                                        animate = false,
+                                        topScrimAlpha = 0.08f,
+                                        bottomScrimAlpha = 0.24f,
+                                        horizontalLeftScrimAlpha = 0.14f,
+                                        showBottomAccentHairline = isOnActive,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    if (isOnActive) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(8.dp)
+                                                .size(20.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = "Equipped",
+                                                tint = EuthopiarColors.TextDark,
+                                                modifier = Modifier.size(12.dp),
+                                            )
+                                        }
+                                    } else if (wornBy != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(8.dp)
+                                                .clip(ShapeFull)
+                                                .background(Color.Black.copy(alpha = 0.68f))
+                                                .border(
+                                                    EuthopiarGlassTokens.HairlineWidth,
+                                                    GoldAccent.copy(alpha = 0.50f),
+                                                    ShapeFull,
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        ) {
+                                            Text(
+                                                text = "On ${wornBy.name}",
+                                                style = AppGlassTypography.caption.copy(
+                                                    fontSize = 10.sp,
+                                                    color = GoldAccent,
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
                                         }
                                     }
-                                    is GiftRedeemOutcome.StashedPendingSignIn -> {
-                                        codeIsError = false
-                                        codeStatusMessage = "Saved code ${outcome.normalizedCode}. Sign in with Google above to claim it."
-                                    }
-                                    is GiftRedeemOutcome.Failed -> {
-                                        codeIsError = true
-                                        codeStatusMessage = outcome.message
-                                    }
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                ) {
+                                    Text(
+                                        text = resolvedMeta.title,
+                                        style = TextStyle(
+                                            fontFamily = AppFontFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                            color = if (isOnActive) Color.White else EuthopiarColors.TextWhite88,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = when {
+                                            isOnActive -> "On ${activeProfile.name}"
+                                            wornBy != null -> "On ${wornBy.name} · Tap to move"
+                                            else -> "Tap to equip"
+                                        },
+                                        style = AppGlassTypography.caption.copy(
+                                            fontSize = 11.sp,
+                                            color = if (isOnActive) GoldAccent else EuthopiarColors.TextWhite54,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.ConfirmationNumber,
-                        contentDescription = null,
-                        tint = EuthopiarColors.TextDark,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isRedeeming) "Redeeming..." else "Redeem Code",
-                        style = TextStyle(
-                            fontFamily = AppFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = EuthopiarColors.TextDark
-                        )
-                    )
-                }
-            }
-        }
-
-        // 4. Sideload-Only Preview Tease & Buy Me a Coffee Support / Receipt Claim & Shift
-        if (CoreBuildConfig.IS_SIDELOAD_BUILD) {
-            if (!entitlements.hasAnyCosmetics) {
-                val activeProfileName = remember(profiles) {
-                    profiles.firstOrNull()?.name ?: "Your Profile"
-                }
-                Spacer(modifier = Modifier.height(Dimens.spacing20))
-                OpenSettingsSectionHeader(title = "Creator wardrobe")
-                Spacer(modifier = Modifier.height(Dimens.spacing8))
-                SupporterCosmeticsPreviewCard(
-                    claimButtonLabel = "Claim / Shift",
-                    onClaimOrTransferClick = { bmacClaimExpanded = true },
-                    onViewSupportersClick = onOpenSupportersWall,
-                    previewProfileName = activeProfileName,
-                    hazeState = hazeState,
-                )
-            }
-            Spacer(modifier = Modifier.height(Dimens.spacing20))
-            OpenSettingsSectionHeader(title = "Creator support")
-            Spacer(modifier = Modifier.height(Dimens.spacing8))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(ShapeCard)
-                    .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                    .padding(Dimens.spacing16)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(EuthopiarColors.SurfaceSubtle)
-                                .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Coffee,
-                                contentDescription = null,
-                                tint = EuthopiarColors.TextWhite96,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Buy Me a Coffee Perks",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    color = Color.White
-                                )
-                            )
-                            Text(
-                                text = "Creator thank-you perks synced to one account.",
-                                style = AppGlassTypography.caption
-                            )
-                        }
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(ShapeFull)
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, ShapeFull)
-                            .pressable(
-                                scaleDown = EuthopiarMotionTokens.PressScaleCompact,
-                                role = Role.Button,
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://buymeacoffee.com/TheARCreactorGUY"))
+                }
+
+                if (unlockedAvatars.isNotEmpty()) {
+                    if (unlockedBanners.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(GoldAccent),
+                            )
+                            Text(
+                                text = "Collector avatars",
+                                style = AppGlassTypography.sectionLabel,
+                            )
+                            Text(
+                                text = "${unlockedAvatars.size}",
+                                style = AppGlassTypography.caption.tabularNumbers().copy(
+                                    fontSize = 11.sp,
+                                    color = GoldAccent.copy(alpha = 0.85f),
+                                ),
+                            )
+                        }
+                        Text(
+                            text = "1 per profile",
+                            style = AppGlassTypography.caption.copy(
+                                fontSize = 11.sp,
+                                color = EuthopiarColors.TextWhite45,
+                            ),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        itemsIndexed(
+                            items = unlockedAvatars,
+                            key = { idx, item -> "vault_avatar_${item.key}_$idx" },
+                        ) { _, item ->
+                            val wornBy = profiles.firstOrNull {
+                                it.avatarId == item.key || it.avatarPresetId == item.key
+                            }
+                            val isOnActive = wornBy?.id == activeProfile.id
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .width(72.dp)
+                                    .pressable(
+                                        scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                        role = Role.Button,
+                                        onClick = { quickEquipCosmetic = item },
+                                    ),
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(62.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(60.dp)
+                                            .clip(CircleShape)
+                                            .border(
+                                                width = if (isOnActive) 2.dp else 0.75.dp,
+                                                color = when {
+                                                    isOnActive -> Color.White
+                                                    wornBy != null -> EuthopiarGlassTokens.HairlineBorder
+                                                    else -> GoldAccent.copy(alpha = 0.45f)
+                                                },
+                                                shape = CircleShape,
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        GiftedAvatarThumbnail(
+                                            avatarKey = item.key,
+                                            label = item.label,
+                                            artUrl = item.artUrl,
+                                            contentDescription = item.label,
+                                            modifier = Modifier
+                                                .size(54.dp)
+                                                .clip(CircleShape),
                                         )
                                     }
+                                    if (isOnActive) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White)
+                                                .border(Dimens.StrokeWidth, EuthopiarColors.TextDark, CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = "Equipped",
+                                                tint = EuthopiarColors.TextDark,
+                                                modifier = Modifier.size(11.dp),
+                                            )
+                                        }
+                                    } else if (wornBy != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(EuthopiarColors.Background)
+                                                .border(0.75.dp, GoldAccent.copy(alpha = 0.55f), CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.SwapHoriz,
+                                                contentDescription = "On ${wornBy.name}",
+                                                tint = GoldAccent,
+                                                modifier = Modifier.size(11.dp),
+                                            )
+                                        }
+                                    }
                                 }
-                            )
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Support",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    color = Color.White
+                                Spacer(modifier = Modifier.height(5.dp))
+                                Text(
+                                    text = if (wornBy != null) {
+                                        "On ${wornBy.name}"
+                                    } else {
+                                        item.label.replace("Premium Avatar ", "Edition ")
+                                    },
+                                    style = AppGlassTypography.caption.copy(
+                                        fontSize = 10.sp,
+                                        color = when {
+                                            wornBy != null -> GoldAccent
+                                            isOnActive -> Color.White
+                                            else -> EuthopiarColors.TextWhite54
+                                        },
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.Outlined.OpenInNew,
-                                contentDescription = null,
-                                tint = EuthopiarColors.TextWhite88,
-                                modifier = Modifier.size(12.dp)
-                            )
+                            }
                         }
                     }
                 }
+            }
 
-                if (onOpenSupportersWall != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HairlineDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp)
-                            .pressable(
-                                scaleDown = EuthopiarMotionTokens.PressScaleCompact,
-                                role = Role.Button,
-                                onClick = onOpenSupportersWall
-                            )
-                            .padding(vertical = Dimens.spacing8),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "View BMAC Members & Donators Wall",
-                            style = AppGlassTypography.caption.copy(color = EuthopiarColors.TextWhite88)
-                        )
-                        Icon(
-                            imageVector = Icons.Outlined.OpenInNew,
-                            contentDescription = null,
-                            tint = EuthopiarColors.TextWhite54,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+            // A3. Quiet Upgrade Card
+            if (CoreBuildConfig.IS_SIDELOAD_BUILD && !entitlements.hasAllCosmeticsAccess) {
+                val totalBundledAvatars = remember {
+                    PixelArtCatalog.allBundledCosmeticDescriptors()[CosmeticSlot.AVATAR_PRESET].orEmpty().size
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
-                HairlineDivider()
+                Spacer(modifier = Modifier.height(Dimens.spacing20))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                        .pressable(
-                            scaleDown = EuthopiarMotionTokens.PressScaleCompact,
-                            role = Role.Button,
-                            onClick = { bmacClaimExpanded = !bmacClaimExpanded }
-                        )
-                        .padding(vertical = Dimens.spacing8),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(ShapeCard)
+                        .settingsGlass(shape = ShapeCard, hazeState = hazeState)
+                        .border(EuthopiarGlassTokens.HairlineWidth, GoldAccent.copy(alpha = 0.26f), ShapeCard)
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "Claim receipt or shift perks to this account?",
-                        style = AppGlassTypography.caption.copy(color = EuthopiarColors.TextWhite88)
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.ExpandMore,
-                        contentDescription = null,
-                        tint = EuthopiarColors.TextWhite54,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                AnimatedVisibility(visible = bmacClaimExpanded) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        GiftMonochromeInputBox(
-                            value = bmacEmailInput,
-                            onValueChange = { bmacEmailInput = it; bmacStatusMessage = null },
-                            placeholder = "Email on your BMAC receipt (e.g. bob@yahoo.com)"
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Unlock the full vault",
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = Color.White,
+                            ),
                         )
-                        Spacer(modifier = Modifier.height(Dimens.spacing8))
-                        GiftMonochromeInputBox(
-                            value = bmacIdInput,
-                            onValueChange = { bmacIdInput = it; bmacStatusMessage = null },
-                            placeholder = "Transaction or Membership ID on receipt"
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "All ${PixelArtCatalog.bundledBannerKeys.size} scenes, $totalBundledAvatars avatars & future drops from \$5.",
+                            style = AppGlassTypography.caption.tabularNumbers().copy(
+                                fontSize = 11.sp,
+                                color = EuthopiarColors.TextWhite54,
+                            ),
                         )
-                        if (!bmacStatusMessage.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(Dimens.spacing8))
-                            Text(
-                                text = bmacStatusMessage.orEmpty(),
-                                style = AppGlassTypography.caption.copy(
-                                    color = if (bmacIsError) Color(0xFFFF7A7A) else Color(0xFF6EF2B7)
-                                )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 36.dp)
+                            .clip(ShapeFull)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .border(EuthopiarGlassTokens.HairlineWidth, GoldAccent.copy(alpha = 0.42f), ShapeFull)
+                            .pressable(
+                                scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                role = Role.Button,
+                                onClick = { openBuyMeACoffee() },
                             )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                                .clip(ShapeFull)
-                                .background(Color.White.copy(alpha = 0.14f))
-                                .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, ShapeFull)
-                                .pressable(
-                                    scaleDown = EuthopiarMotionTokens.PressScaleLarge,
-                                    role = Role.Button,
-                                    onClick = {
-                                        val uid = session?.userId
-                                        if (uid == null) {
-                                            bmacIsError = true
-                                            bmacStatusMessage = "Sign in with Google above before linking a receipt."
-                                            return@pressable
-                                        }
-                                        if (bmacEmailInput.isBlank() || bmacIdInput.isBlank() || isClaimingBmac) return@pressable
-                                        isClaimingBmac = true
-                                        coroutineScope.launch {
-                                            val res = giftManager.claimBmacSupport(
-                                                syncManager.giftClient,
-                                                bmacEmailInput,
-                                                bmacIdInput,
-                                                uid
-                                            )
-                                            isClaimingBmac = false
-                                            res.fold(
-                                                onSuccess = { grant ->
-                                                    bmacEmailInput = ""
-                                                    bmacIdInput = ""
-                                                    bmacIsError = false
-                                                    bmacStatusMessage = "Linked ${grant.title} to your Google account!"
-                                                    if (grant.hasPendingChoices) {
-                                                        choicePickerGrant = grant
-                                                    } else if (grant.entitlements.any { it is GiftEntitlement.CosmeticUnlock }) {
-                                                        equipDialogGrant = grant
-                                                    }
-                                                },
-                                                onFailure = { err ->
-                                                    val c = (err as? GiftApiException)?.code ?: ""
-                                                    if (c == "CLAIM_OWNED_BY_OTHER_ACCOUNT") {
-                                                        pendingTransferConfirm = bmacEmailInput to bmacIdInput
-                                                    } else {
-                                                        bmacIsError = true
-                                                        bmacStatusMessage = GiftManager.humanizeGiftError(c, err.message)
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (isClaimingBmac) "Verifying..." else "Link Supporter Receipt",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    color = Color.White
-                                )
-                            )
-                        }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Upgrade",
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                color = Color.White,
+                            ),
+                            maxLines = 1,
+                        )
                     }
                 }
             }
-        }
 
-        // 5. Unlocked Vault & Active Items
-        Spacer(modifier = Modifier.height(Dimens.spacing20))
-        OpenSettingsSectionHeader(title = "Your unlocked vault (${activeGrants.size})")
-        Spacer(modifier = Modifier.height(Dimens.spacing8))
-
-        if (activeGrants.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(ShapeCard)
-                    .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                    .padding(Dimens.spacing16)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.CardGiftcard,
-                        contentDescription = null,
-                        tint = EuthopiarColors.TextWhite45,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(Dimens.spacing12))
-                    Text(
-                        text = if (session == null) {
-                            "Sign in with Google to view unlocked creator cosmetics and keepsakes."
-                        } else {
-                            "No unlocked gifts yet. Drops sent to your Google email or redeemed codes appear here."
-                        },
-                        style = AppGlassTypography.caption
-                    )
-                }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                activeGrants.forEach { grant ->
-                    val accent = categoryAccentColor(grant.categoryEnum, grant.presentation.accentHex)
-                    val cosmetics = grant.entitlements.filterIsInstance<GiftEntitlement.CosmeticUnlock>()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(ShapeCard)
-                            .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                            .border(EuthopiarGlassTokens.HairlineWidth, accent.copy(alpha = 0.35f), ShapeCard)
-                            .padding(Dimens.spacing16)
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+            // A4. Active Passes
+            if (activeGrants.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(Dimens.spacing20))
+                OpenSettingsSectionHeader(title = "Active passes (${activeGrants.size})")
+                Spacer(modifier = Modifier.height(Dimens.spacing8))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    activeGrants.forEach { grant ->
+                        val accent = categoryAccentColor(grant.categoryEnum, grant.presentation.accentHex)
+                        val hasAllAccessFeature = grant.entitlements.any {
+                            it is GiftEntitlement.FeatureUnlock &&
+                                (it.key == EntitlementSnapshot.ALL_COSMETICS_ACCESS_FEATURE ||
+                                    it.key == EntitlementSnapshot.CREATOR_ALL_ACCESS_FEATURE)
+                        }
+                        val explicitCount = grant.entitlements.count { it is GiftEntitlement.CosmeticUnlock }
+                        val nonCosmeticSummary = remember(grant) {
+                            grant.entitlements.mapNotNull { ent ->
+                                when (ent) {
+                                    is GiftEntitlement.BadgeGrant -> ent.label.ifBlank { ent.key }
+                                    is GiftEntitlement.FeatureUnlock -> ent.label.ifBlank { ent.key }
+                                    is GiftEntitlement.QuotaOverride -> ent.label.ifBlank { "${ent.key}: ${ent.limit}" }
+                                    is GiftEntitlement.CustomFlag -> ent.label.ifBlank { ent.key }
+                                    else -> null
+                                }
+                            }.joinToString(" · ")
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(ShapeCard)
+                                .settingsGlass(shape = ShapeCard, hazeState = hazeState)
+                                .border(EuthopiarGlassTokens.HairlineWidth, accent.copy(alpha = 0.30f), ShapeCard)
+                                .padding(Dimens.spacing16),
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = categoryDisplayBadge(grant.categoryEnum, grant.presentation.badgeText),
-                                    style = AppGlassTypography.caption.copy(color = accent, fontWeight = FontWeight.SemiBold)
+                                    style = AppGlassTypography.caption.copy(
+                                        color = accent,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
                                 )
                                 Text(
                                     text = formatGiftExpirySummary(grant.expiresAtMs),
-                                    style = AppGlassTypography.caption
+                                    style = AppGlassTypography.caption,
                                 )
                             }
                             Spacer(modifier = Modifier.height(Dimens.spacing4))
@@ -887,76 +902,42 @@ fun GiftBoxScreen(
                                     fontFamily = AppFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 15.sp,
-                                    color = Color.White
-                                )
+                                    color = Color.White,
+                                ),
                             )
-                            if (cosmetics.isNotEmpty()) {
+                            if (hasAllAccessFeature || grant.hasEquippableCosmetics()) {
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    cosmetics.take(3).forEach { item ->
-                                        val cleanKey = CosmeticSanitizer.sanitizeCosmeticKey(item.key) ?: item.key
-                                        val wornBy = ProfileRepository.findProfileWearingCosmetic(item.slot.wireName, cleanKey)
-                                        Row(
-                                            modifier = Modifier
-                                                .clip(ShapeM)
-                                                .background(Color.White.copy(alpha = 0.06f))
-                                                .border(
-                                                    EuthopiarGlassTokens.HairlineWidth,
-                                                    if (wornBy != null) accent.copy(alpha = 0.6f) else EuthopiarGlassTokens.HairlineBorder,
-                                                    ShapeM
-                                                )
-                                                .padding(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            if (item.slot == CosmeticSlot.PIXEL_BANNER) {
-                                                val banner = remember(cleanKey, item.label) {
-                                                    PixelArtCatalog.resolveBanner(cleanKey, item.label)
-                                                }
-                                                PixelBannerBitmapImage(
-                                                    bundled = banner,
-                                                    remoteArtUrl = item.artUrl,
-                                                    animate = true,
-                                                    contentDescription = item.label,
-                                                    modifier = Modifier
-                                                        .size(width = 34.dp, height = 20.dp)
-                                                        .clip(ShapeS)
-                                                )
-                                            } else {
-                                                com.euthopiar.ui.profile.GiftedAvatarThumbnail(
-                                                    avatarKey = cleanKey,
-                                                    label = item.label,
-                                                    artUrl = item.artUrl,
-                                                    contentDescription = item.label,
-                                                    modifier = Modifier
-                                                        .size(22.dp)
-                                                        .clip(CircleShape)
-                                                )
-                                            }
-                                            if (wornBy != null) {
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = wornBy.name,
-                                                    style = AppGlassTypography.caption.copy(color = Color.White, fontSize = 11.sp),
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.weight(1f))
+                                    Text(
+                                        text = if (hasAllAccessFeature) {
+                                            "All ${unlockedBanners.size} scenes, ${unlockedAvatars.size} avatars & future drops"
+                                        } else if (explicitCount == 1) {
+                                            "1 cosmetic unlocked"
+                                        } else {
+                                            "$explicitCount cosmetics unlocked"
+                                        },
+                                        style = AppGlassTypography.caption.tabularNumbers().copy(
+                                            fontSize = 12.sp,
+                                            color = if (hasAllAccessFeature) GoldAccent.copy(alpha = 0.88f) else EuthopiarColors.TextWhite72,
+                                        ),
+                                        modifier = Modifier.weight(1f),
+                                    )
                                     Box(
                                         modifier = Modifier
                                             .clip(ShapeFull)
-                                            .background(Color.White)
+                                            .background(EuthopiarColors.SurfaceElevated)
+                                            .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, ShapeFull)
                                             .pressable(
                                                 scaleDown = EuthopiarMotionTokens.PressScaleCompact,
                                                 role = Role.Button,
-                                                onClick = { equipDialogGrant = grant }
+                                                onClick = { equipDialogGrant = grant },
                                             )
-                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = "Equip",
@@ -964,18 +945,336 @@ fun GiftBoxScreen(
                                                 fontFamily = AppFontFamily,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 12.sp,
-                                                color = EuthopiarColors.TextDark
-                                            )
+                                                color = Color.White,
+                                            ),
                                         )
                                     }
                                 }
+                            } else if (nonCosmeticSummary.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = nonCosmeticSummary,
+                                    style = AppGlassTypography.caption.copy(color = EuthopiarColors.TextWhite72),
+                                )
                             }
                         }
                     }
                 }
             }
+
+            // A5. Unified Utilities & Community Card
+            Spacer(modifier = Modifier.height(Dimens.spacing20))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ShapeCard)
+                    .settingsGlass(shape = ShapeCard, hazeState = hazeState)
+                    .padding(Dimens.spacing16),
+            ) {
+                RedeemCodeExpanderBlock(
+                    rowTitle = "Redeem a gift code",
+                    expanded = redeemCodeExpanded,
+                    onToggleExpanded = { redeemCodeExpanded = !redeemCodeExpanded },
+                    codeInput = codeInput,
+                    onCodeInputChange = {
+                        codeInput = it.uppercase()
+                        codeStatusMessage = null
+                    },
+                    codeStatusMessage = codeStatusMessage,
+                    codeIsError = codeIsError,
+                    isRedeeming = isRedeeming,
+                    onRedeemClick = ::submitCodeRedemption,
+                )
+
+                if (CoreBuildConfig.IS_SIDELOAD_BUILD) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    HairlineDivider()
+                    UtilityActionRow(
+                        title = "Link or shift a Buy Me a Coffee receipt",
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronRight,
+                                contentDescription = null,
+                                tint = EuthopiarColors.TextWhite54,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = { showBmacClaimDialog = true },
+                    )
+                    if (onOpenSupportersWall != null) {
+                        HairlineDivider()
+                        UtilityActionRow(
+                            title = "Supporters Wall",
+                            trailing = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (supportersTotal > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(ShapeFull)
+                                                .background(GoldAccent.copy(alpha = 0.14f))
+                                                .border(
+                                                    EuthopiarGlassTokens.HairlineWidth,
+                                                    GoldAccent.copy(alpha = 0.40f),
+                                                    ShapeFull,
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                text = "$supportersTotal",
+                                                style = AppGlassTypography.caption.tabularNumbers().copy(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = GoldAccent,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Outlined.ChevronRight,
+                                        contentDescription = null,
+                                        tint = EuthopiarColors.TextWhite54,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            },
+                            onClick = onOpenSupportersWall,
+                        )
+                    }
+                    HairlineDivider()
+                    UtilityActionRow(
+                        title = "Support Euthopiar on Buy Me a Coffee",
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.Outlined.OpenInNew,
+                                contentDescription = null,
+                                tint = EuthopiarColors.TextWhite54,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        onClick = ::openBuyMeACoffee,
+                    )
+                }
+            }
+        } else {
+            // STATE B — Non-Supporter Mode
+
+            // B1. Pending Code Callout
+            if (currentSession == null && !pendingCode.isNullOrBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ShapeCard)
+                        .settingsGlass(shape = ShapeCard, hazeState = hazeState)
+                        .border(EuthopiarGlassTokens.HairlineWidth, GoldAccent.copy(alpha = 0.45f), ShapeCard)
+                        .padding(Dimens.spacing16),
+                ) {
+                    Text(
+                        text = "Gift code $pendingCode is saved",
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = Color.White,
+                        ),
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Sign in with Google to claim it automatically.",
+                        style = AppGlassTypography.caption.copy(
+                            fontSize = 12.sp,
+                            color = EuthopiarColors.TextWhite72,
+                        ),
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                            .clip(ShapeFull)
+                            .background(Color.White)
+                            .pressable(
+                                scaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                                role = Role.Button,
+                                onClick = ::startGoogleSignIn,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Sign in with Google",
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = EuthopiarColors.TextDark,
+                            ),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(Dimens.spacing16))
+            }
+
+            // B2. Flagship Interactive Try-On & Persuasion Stage
+            if (CoreBuildConfig.IS_SIDELOAD_BUILD) {
+                SupporterCosmeticsPreviewCard(
+                    previewProfileName = activeProfile.name,
+                    supportersSummary = supportersSummary,
+                    onSupportClick = { openBuyMeACoffee() },
+                    onViewSupportersClick = onOpenSupportersWall,
+                    onClaimOrTransferClick = { showBmacClaimDialog = true },
+                    hazeState = hazeState,
+                )
+                Spacer(modifier = Modifier.height(Dimens.spacing16))
+            }
+
+            // B3. Single Unified Account & Claim Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ShapeCard)
+                    .settingsGlass(shape = ShapeCard, hazeState = hazeState)
+                    .padding(Dimens.spacing16),
+            ) {
+                if (currentSession == null) {
+                    Text(
+                        text = "Google account",
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = Color.White,
+                        ),
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Sign in so unlocked cosmetics stay synced across reinstalls and devices.",
+                        style = AppGlassTypography.caption.copy(
+                            fontSize = 12.sp,
+                            color = EuthopiarColors.TextWhite72,
+                        ),
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                            .clip(ShapeFull)
+                            .background(Color.White)
+                            .pressable(
+                                scaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                                role = Role.Button,
+                                onClick = ::startGoogleSignIn,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Sign in with Google",
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = EuthopiarColors.TextDark,
+                            ),
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentSession.email ?: "Signed in with Google",
+                                style = TextStyle(
+                                    fontFamily = AppFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                    color = Color.White,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (clockTampered) {
+                                    "Device clock out of sync — tap Refresh to verify"
+                                } else {
+                                    "Ready for gifts & automatic supporter delivery"
+                                },
+                                style = AppGlassTypography.caption.copy(
+                                    color = if (clockTampered) EuthopiarColors.Warning else EuthopiarColors.TextWhite54,
+                                ),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(Dimens.minTouchTarget)
+                                .clip(CircleShape)
+                                .pressable(
+                                    scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                    role = Role.Button,
+                                    onClickLabel = "Refresh Gift Box",
+                                    onClick = ::refreshGifts,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = "Refresh",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HairlineDivider()
+
+                RedeemCodeExpanderBlock(
+                    rowTitle = "Have a gift code?",
+                    expanded = redeemCodeExpanded,
+                    onToggleExpanded = { redeemCodeExpanded = !redeemCodeExpanded },
+                    codeInput = codeInput,
+                    onCodeInputChange = {
+                        codeInput = it.uppercase()
+                        codeStatusMessage = null
+                    },
+                    codeStatusMessage = codeStatusMessage,
+                    codeIsError = codeIsError,
+                    isRedeeming = isRedeeming,
+                    onRedeemClick = ::submitCodeRedemption,
+                )
+
+                if (CoreBuildConfig.IS_SIDELOAD_BUILD) {
+                    HairlineDivider()
+                    UtilityActionRow(
+                        title = "Already supported? Link or shift receipt",
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronRight,
+                                contentDescription = null,
+                                tint = EuthopiarColors.TextWhite54,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = { showBmacClaimDialog = true },
+                    )
+                }
+            }
         }
 
+        // Past & Ended (Both States)
         if (pastGrants.isNotEmpty()) {
             Spacer(modifier = Modifier.height(Dimens.spacing20))
             OpenSettingsSectionHeader(title = "Past & ended (${pastGrants.size})")
@@ -989,13 +1288,13 @@ fun GiftBoxScreen(
                             .background(Color.White.copy(alpha = 0.04f))
                             .border(EuthopiarGlassTokens.HairlineWidth, SettingsTokens.HairlineDivider, ShapeM)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.History,
                             contentDescription = null,
                             tint = EuthopiarColors.TextWhite42,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -1005,12 +1304,12 @@ fun GiftBoxScreen(
                                     fontFamily = AppFontFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 13.sp,
-                                    color = EuthopiarColors.TextWhite54
-                                )
+                                    color = EuthopiarColors.TextWhite54,
+                                ),
                             )
                             Text(
                                 text = grant.revokeReason ?: if (grant.statusEnum == GiftStatus.REVOKED) "Revoked" else "Expired",
-                                style = AppGlassTypography.caption
+                                style = AppGlassTypography.caption,
                             )
                         }
                     }
@@ -1023,7 +1322,7 @@ fun GiftBoxScreen(
         PostUnboxEquipDialog(
             grant = grant,
             onDismiss = { equipDialogGrant = null },
-            onEquippedFeedback = onShowMessage
+            onEquippedFeedback = onShowMessage,
         )
     }
 
@@ -1037,15 +1336,93 @@ fun GiftBoxScreen(
                 onFinalized = { unlockedGrant ->
                     choicePickerGrant = null
                     equipDialogGrant = unlockedGrant
-                }
+                },
             )
         }
     }
 
+    quickEquipCosmetic?.let { item ->
+        QuickCosmeticEquipDialog(
+            cosmetic = item,
+            onDismiss = { quickEquipCosmetic = null },
+            onEquippedFeedback = onShowMessage,
+        )
+    }
+
+    if (showBmacClaimDialog) {
+        BmacReceiptClaimDialog(
+            isSignedIn = currentSession != null,
+            userEmail = currentSession?.email,
+            emailInput = bmacEmailInput,
+            idInput = bmacIdInput,
+            statusMessage = bmacStatusMessage,
+            isError = bmacIsError,
+            isClaiming = isClaimingBmac,
+            onEmailChange = {
+                bmacEmailInput = it
+                bmacStatusMessage = null
+            },
+            onIdChange = {
+                bmacIdInput = it
+                bmacStatusMessage = null
+            },
+            onSignInClick = ::startGoogleSignIn,
+            onSubmitClaim = {
+                val uid = currentSession?.userId ?: return@BmacReceiptClaimDialog
+                if (bmacEmailInput.isBlank() || bmacIdInput.isBlank() || isClaimingBmac) return@BmacReceiptClaimDialog
+                val emailToSubmit = bmacEmailInput
+                val idToSubmit = bmacIdInput
+                isClaimingBmac = true
+                bmacStatusMessage = null
+                coroutineScope.launch {
+                    val res = giftManager.claimBmacSupport(
+                        giftClient = syncManager.giftClient,
+                        bmacEmail = emailToSubmit,
+                        supportId = idToSubmit,
+                        currentUserId = uid,
+                        offerGlobalEquipPrompt = false,
+                    )
+                    isClaimingBmac = false
+                    res.fold(
+                        onSuccess = { grant ->
+                            bmacEmailInput = ""
+                            bmacIdInput = ""
+                            bmacIsError = false
+                            bmacStatusMessage = null
+                            showBmacClaimDialog = false
+                            onShowMessage("Linked ${grant.title}!")
+                            if (grant.hasPendingChoices) {
+                                choicePickerGrant = grant
+                            } else if (grant.hasEquippableCosmetics()) {
+                                equipDialogGrant = grant
+                            }
+                        },
+                        onFailure = { err ->
+                            val c = (err as? GiftApiException)?.code ?: ""
+                            if (c == "CLAIM_OWNED_BY_OTHER_ACCOUNT") {
+                                bmacStatusMessage = null
+                                showBmacClaimDialog = false
+                                pendingTransferConfirm = emailToSubmit to idToSubmit
+                            } else {
+                                bmacIsError = true
+                                bmacStatusMessage = GiftManager.humanizeGiftError(c, err.message)
+                            }
+                        },
+                    )
+                }
+            },
+            onDismiss = {
+                if (!isClaimingBmac) {
+                    showBmacClaimDialog = false
+                }
+            },
+        )
+    }
+
     pendingTransferConfirm?.let { (transferEmail, transferId) ->
-        com.euthopiar.ui.components.EuthopiarGlassDialog(
+        EuthopiarGlassDialog(
             title = "Shift Supporter Perks Here?",
-            message = "This Buy Me a Coffee membership or donation is currently active on another Google account. Shifting it to this account will immediately revoke those perks & supporter cosmetics from the old account (7-day transfer cooldown applies).",
+            message = "This Buy Me a Coffee membership or donation is currently active on another Google account. Shifting it to this account will immediately move those perks and supporter cosmetics here (7-day transfer cooldown applies).",
             confirmText = if (isClaimingBmac) "Transferring..." else "Move Perks Here",
             dismissText = "Cancel",
             isDestructive = false,
@@ -1060,6 +1437,7 @@ fun GiftBoxScreen(
                         supportId = transferId,
                         currentUserId = uid,
                         confirmTransfer = true,
+                        offerGlobalEquipPrompt = false,
                     )
                     isClaimingBmac = false
                     res.fold(
@@ -1067,23 +1445,623 @@ fun GiftBoxScreen(
                             bmacEmailInput = ""
                             bmacIdInput = ""
                             bmacIsError = false
-                            bmacStatusMessage = "Moved ${shiftedGrant.title} to this account!"
+                            bmacStatusMessage = null
+                            onShowMessage("Moved ${shiftedGrant.title} to this account!")
                             if (shiftedGrant.hasPendingChoices) {
                                 choicePickerGrant = shiftedGrant
-                            } else if (shiftedGrant.entitlements.any { it is GiftEntitlement.CosmeticUnlock }) {
+                            } else if (shiftedGrant.hasEquippableCosmetics()) {
                                 equipDialogGrant = shiftedGrant
                             }
                         },
                         onFailure = { err ->
                             val c = (err as? GiftApiException)?.code ?: ""
-                            bmacIsError = true
-                            bmacStatusMessage = GiftManager.humanizeGiftError(c, err.message)
-                        }
+                            onShowMessage(GiftManager.humanizeGiftError(c, err.message))
+                        },
                     )
                 }
             },
-            onDismiss = { pendingTransferConfirm = null }
+            onDismiss = { pendingTransferConfirm = null },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SupporterShowcaseHeroCard(
+    activeProfileName: String,
+    activeProfileAvatarId: String,
+    equippedBannerKey: String?,
+    unlockedBanners: List<UnlockedCosmeticItem>,
+    unlockedAvatarsCount: Int,
+    entitlements: EntitlementSnapshot,
+    userEmail: String?,
+    isSignedIn: Boolean,
+    isSyncing: Boolean,
+    clockTampered: Boolean,
+    hazeState: HazeState,
+    onRefreshClick: () -> Unit,
+    onEquipHeroBanner: (String) -> Unit,
+) {
+    val heroBannerKey = equippedBannerKey ?: unlockedBanners.firstOrNull()?.key
+    val activeSceneTitle = remember(equippedBannerKey) {
+        equippedBannerKey?.let { PixelArtCatalog.resolveBanner(it).title }
+    }
+    val statusTitle = remember(entitlements) {
+        when {
+            entitlements.hasCreatorAllAccess -> "Creator Studio"
+            entitlements.hasAllCosmeticsAccess -> "Full Vault Pass"
+            entitlements.unlockedBadges.isNotEmpty() -> entitlements.unlockedBadges.first().label.ifBlank { "Supporter Vault" }
+            else -> "Supporter Vault"
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ShapeCard)
+            .settingsGlass(shape = ShapeCard, hazeState = hazeState)
+            .border(EuthopiarGlassTokens.HairlineWidth, GoldAccent.copy(alpha = 0.34f), ShapeCard),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(116.dp)
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)),
+        ) {
+            if (heroBannerKey != null) {
+                PixelArtBannerBackdrop(
+                    bannerKey = heroBannerKey,
+                    animate = true,
+                    topScrimAlpha = 0.22f,
+                    bottomScrimAlpha = 0.78f,
+                    horizontalLeftScrimAlpha = 0.68f,
+                    showBottomAccentHairline = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(EuthopiarColors.SurfaceLow),
+                )
+            }
+
+            if (equippedBannerKey == null && heroBannerKey != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .clip(ShapeFull)
+                        .background(Color.Black.copy(alpha = 0.56f))
+                        .border(EuthopiarGlassTokens.HairlineWidth, GoldAccent.copy(alpha = 0.45f), ShapeFull)
+                        .pressable(
+                            scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                            role = Role.Button,
+                            onClick = { onEquipHeroBanner(heroBannerKey) },
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "Equip on $activeProfileName",
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp,
+                            color = GoldAccent,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, CircleShape)
+                    .pressable(
+                        scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                        role = Role.Button,
+                        onClickLabel = "Refresh Gift Box",
+                        onClick = onRefreshClick,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSyncing) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = "Refresh",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AvatarWithThinRing(
+                    avatarId = activeProfileAvatarId,
+                    avatarSize = 50.dp,
+                    ringGap = 2.dp,
+                    ringBorderWidth = 1.dp,
+                    ringColor = GoldAccent.copy(alpha = 0.65f),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = activeProfileName,
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 17.sp,
+                            color = Color.White,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = activeSceneTitle ?: "No scene equipped yet",
+                        style = AppGlassTypography.caption.copy(
+                            fontSize = 12.sp,
+                            color = EuthopiarColors.TextWhite72,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Dimens.spacing16),
+        ) {
+            Text(
+                text = statusTitle,
+                style = TextStyle(
+                    fontFamily = AppFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    color = Color.White,
+                ),
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "${unlockedBanners.size} scenes · $unlockedAvatarsCount avatars unlocked",
+                style = AppGlassTypography.caption.tabularNumbers().copy(
+                    fontSize = 12.sp,
+                    color = GoldAccent.copy(alpha = 0.90f),
+                ),
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = when {
+                    clockTampered -> "Device clock out of sync — tap Refresh to verify"
+                    isSignedIn -> userEmail ?: "Signed in with Google"
+                    else -> "Sign in with Google to keep gifts synced"
+                },
+                style = AppGlassTypography.caption.copy(
+                    fontSize = 11.sp,
+                    color = if (clockTampered) EuthopiarColors.Warning else EuthopiarColors.TextWhite54,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (entitlements.unlockedBadges.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    entitlements.unlockedBadges.forEach { badge ->
+                        Row(
+                            modifier = Modifier
+                                .clip(ShapeFull)
+                                .background(GoldAccent.copy(alpha = 0.14f))
+                                .border(
+                                    EuthopiarGlassTokens.HairlineWidth,
+                                    GoldAccent.copy(alpha = 0.42f),
+                                    ShapeFull,
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = null,
+                                tint = GoldAccent,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = badge.label.ifBlank { badge.key },
+                                style = TextStyle(
+                                    fontFamily = AppFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                    color = Color.White,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RedeemCodeExpanderBlock(
+    rowTitle: String,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    codeInput: String,
+    onCodeInputChange: (String) -> Unit,
+    codeStatusMessage: String?,
+    codeIsError: Boolean,
+    isRedeeming: Boolean,
+    onRedeemClick: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                .pressable(
+                    scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                    role = Role.Button,
+                    onClick = onToggleExpanded,
+                )
+                .padding(vertical = Dimens.spacing8),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ConfirmationNumber,
+                    contentDescription = null,
+                    tint = EuthopiarColors.TextWhite72,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = rowTitle,
+                    style = TextStyle(
+                        fontFamily = AppFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                        color = Color.White,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = EuthopiarColors.TextWhite54,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = Dimens.spacing8),
+            ) {
+                Text(
+                    text = "Enter a gift or drop code (e.g. EUTH-7K9P-M2XQ-4VTR).",
+                    style = AppGlassTypography.caption,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                GiftMonochromeInputBox(
+                    value = codeInput,
+                    onValueChange = onCodeInputChange,
+                    placeholder = "EUTH-XXXX-XXXX-XXXX",
+                    monospace = true,
+                )
+                AnimatedVisibility(visible = !codeStatusMessage.isNullOrBlank()) {
+                    Column {
+                        Spacer(modifier = Modifier.height(Dimens.spacing8))
+                        Text(
+                            text = codeStatusMessage.orEmpty(),
+                            style = AppGlassTypography.caption.copy(
+                                color = if (codeIsError) Color(0xFFFF7A7A) else GoldAccent.copy(alpha = 0.92f),
+                            ),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                        .clip(ShapeFull)
+                        .background(if (codeInput.isBlank()) Color.White.copy(alpha = 0.25f) else Color.White)
+                        .pressable(
+                            scaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                            role = Role.Button,
+                            onClick = onRedeemClick,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (isRedeeming) "Redeeming..." else "Redeem Code",
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = EuthopiarColors.TextDark,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UtilityActionRow(
+    title: String,
+    trailing: @Composable () -> Unit,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = Dimens.minTouchTarget)
+            .pressable(
+                scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(vertical = Dimens.spacing8),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = TextStyle(
+                fontFamily = AppFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                color = EuthopiarColors.TextWhite88,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp),
+        )
+        trailing()
+    }
+}
+
+@Composable
+private fun BmacReceiptClaimDialog(
+    isSignedIn: Boolean,
+    userEmail: String?,
+    emailInput: String,
+    idInput: String,
+    statusMessage: String?,
+    isError: Boolean,
+    isClaiming: Boolean,
+    onEmailChange: (String) -> Unit,
+    onIdChange: (String) -> Unit,
+    onSignInClick: () -> Unit,
+    onSubmitClaim: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val isAmoled = LocalAmoledMode.current
+    val isLiquidGlass = LocalGlassStyle.current == GlassStyle.LIQUID
+    val scrimTint = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimTint else Color.Black
+    val scrimAlpha = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimAlpha else EuthopiarGlassTokens.ScrimAlpha
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        IsolateSeparateWindowOverlayLocals {
+            ApplyWindowBlurEffect(dismissing = isClaiming)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(scrimTint.copy(alpha = scrimAlpha))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    )
+                    .padding(Dimens.spacing20),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                        .heightIn(max = 600.dp)
+                        .glassElevationShadow(
+                            cornerRadius = EuthopiarGlassTokens.RadiusDialog,
+                            elevationAlpha = if (isLiquidGlass) 0.36f else 0.24f,
+                            ambientBlur = 20.dp,
+                            ambientDrop = 10.dp,
+                        )
+                        .euthopiarGlassCard(
+                            shape = ShapeDialog,
+                            isAmoled = isAmoled,
+                            useSpecularBrush = true,
+                        )
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        )
+                        .verticalScroll(rememberScrollState())
+                        .padding(Dimens.spacing20),
+                ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Buy Me a Coffee",
+                            style = AppGlassTypography.caption.copy(
+                                color = GoldAccent,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.6.sp,
+                            ),
+                        )
+                        Text(
+                            text = "Link Supporter Receipt",
+                            style = AppGlassTypography.sheetTitle.copy(fontSize = 18.sp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(Dimens.minTouchTarget)
+                            .pressable(
+                                scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                role = Role.Button,
+                                onClickLabel = "Close",
+                                onClick = onDismiss,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = EuthopiarColors.TextWhite54,
+                            modifier = Modifier.size(Dimens.iconM),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HairlineDivider()
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (!isSignedIn) {
+                    Text(
+                        text = "Sign in with Google first to link your Buy Me a Coffee receipt and keep supporter perks tied safely to your account.",
+                        style = AppGlassTypography.body.copy(
+                            color = EuthopiarColors.TextWhite88,
+                            fontSize = 13.sp,
+                        ),
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                            .clip(ShapeFull)
+                            .background(Color.White)
+                            .pressable(
+                                scaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                                role = Role.Button,
+                                onClick = onSignInClick,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Sign in with Google",
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = EuthopiarColors.TextDark,
+                            ),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = buildString {
+                            append("Enter the email and ID from your receipt")
+                            if (!userEmail.isNullOrBlank()) {
+                                append(" to link or move perks onto $userEmail")
+                            }
+                            append(". Transfers are available once every 7 days.")
+                        },
+                        style = AppGlassTypography.caption.copy(
+                            fontSize = 12.sp,
+                            color = EuthopiarColors.TextWhite72,
+                        ),
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    GiftMonochromeInputBox(
+                        value = emailInput,
+                        onValueChange = onEmailChange,
+                        placeholder = "Receipt email",
+                    )
+                    Spacer(modifier = Modifier.height(Dimens.spacing8))
+                    GiftMonochromeInputBox(
+                        value = idInput,
+                        onValueChange = onIdChange,
+                        placeholder = "Transaction or membership ID",
+                    )
+                    if (!statusMessage.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(Dimens.spacing8))
+                        Text(
+                            text = statusMessage,
+                            style = AppGlassTypography.caption.copy(
+                                color = if (isError) Color(0xFFFF7A7A) else GoldAccent.copy(alpha = 0.92f),
+                            ),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    val canSubmit = emailInput.isNotBlank() && idInput.isNotBlank() && !isClaiming
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                            .adaptiveGlassPressable(
+                                enabled = canSubmit,
+                                liquidSwellScale = 1.03f,
+                                frostedScaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                                role = Role.Button,
+                                onClick = onSubmitClaim,
+                            )
+                            .clip(ShapeFull)
+                            .background(if (canSubmit) Color.White else Color.White.copy(alpha = 0.25f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (isClaiming) "Verifying..." else "Link Supporter Receipt",
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = EuthopiarColors.TextDark,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        }
     }
 }
 
@@ -1102,7 +2080,7 @@ private fun GiftMonochromeInputBox(
             .background(EuthopiarColors.SurfaceSubtle)
             .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, ShapeM)
             .padding(horizontal = 14.dp, vertical = Dimens.spacing12),
-        contentAlignment = Alignment.CenterStart
+        contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
             Text(
@@ -1110,10 +2088,10 @@ private fun GiftMonochromeInputBox(
                 style = TextStyle(
                     fontFamily = if (monospace) FontFamily.Monospace else AppFontFamily,
                     fontSize = 14.sp,
-                    color = EuthopiarColors.TextWhite42
+                    color = EuthopiarColors.TextWhite42,
                 ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
         BasicTextField(
@@ -1126,9 +2104,9 @@ private fun GiftMonochromeInputBox(
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
                 color = Color.White,
-                letterSpacing = if (monospace) 0.8.sp else 0.sp
+                letterSpacing = if (monospace) 0.8.sp else 0.sp,
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

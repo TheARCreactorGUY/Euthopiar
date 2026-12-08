@@ -422,7 +422,9 @@ data class EntitlementSnapshot(
     fun hasBadge(key: String): Boolean = unlockedBadges.any { it.key == key }
 
     fun unlockedCosmetics(slot: CosmeticSlot): List<UnlockedCosmeticItem> =
-        cosmeticsBySlot[slot].orEmpty()
+        cosmeticsBySlot[slot].orEmpty().distinctBy {
+            CosmeticSanitizer.sanitizeCosmeticKey(it.key) ?: it.key.trim().lowercase()
+        }
 
     fun unlockedAvatars(): List<UnlockedCosmeticItem> = unlockedCosmetics(CosmeticSlot.AVATAR_PRESET)
 

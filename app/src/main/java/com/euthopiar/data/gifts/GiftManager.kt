@@ -19,6 +19,7 @@ import com.euthopiar.core.gifts.CosmeticSlot
 import com.euthopiar.core.gifts.EntitlementSnapshot
 import com.euthopiar.core.gifts.Es256ReceiptVerifier
 import com.euthopiar.core.gifts.GiftClockGuard
+import com.euthopiar.core.gifts.GiftEntitlement
 import com.euthopiar.core.gifts.GiftEntitlementResolver
 import com.euthopiar.core.gifts.GiftGrantRecord
 import com.euthopiar.core.gifts.GiftStatus
@@ -327,6 +328,7 @@ class GiftManager private constructor(private val context: Context) {
         giftClient: SupabaseGiftClient?,
         rawCode: String,
         currentUserId: String?,
+        offerGlobalEquipPrompt: Boolean = true,
     ): GiftRedeemOutcome {
         val trimmed = rawCode.trim()
         if (trimmed.isBlank()) {
@@ -347,7 +349,9 @@ class GiftManager private constructor(private val context: Context) {
         val grant = res.getOrThrow()
         clearPendingGiftCode()
         syncWithServer(giftClient, currentUserId, forceRefresh = true)
-        maybeOfferEquipPrompt(grant)
+        if (offerGlobalEquipPrompt && !grant.hasPendingChoices) {
+            maybeOfferEquipPrompt(grant)
+        }
         return GiftRedeemOutcome.Redeemed(grant)
     }
 
@@ -355,12 +359,15 @@ class GiftManager private constructor(private val context: Context) {
         giftClient: SupabaseGiftClient,
         grantId: String,
         currentUserId: String,
+        offerGlobalEquipPrompt: Boolean = true,
     ): Result<GiftGrantRecord> {
         val res = giftClient.unboxGift(grantId)
         if (res.isSuccess) {
             val unboxed = res.getOrThrow()
             syncWithServer(giftClient, currentUserId, forceRefresh = true)
-            maybeOfferEquipPrompt(unboxed)
+            if (offerGlobalEquipPrompt && !unboxed.hasPendingChoices) {
+                maybeOfferEquipPrompt(unboxed)
+            }
         }
         return res
     }
@@ -371,12 +378,13 @@ class GiftManager private constructor(private val context: Context) {
         supportId: String,
         currentUserId: String,
         confirmTransfer: Boolean = false,
+        offerGlobalEquipPrompt: Boolean = true,
     ): Result<GiftGrantRecord> {
         val res = giftClient.claimBmacSupport(bmacEmail, supportId, confirmTransfer = confirmTransfer)
         if (res.isSuccess) {
             val claimed = res.getOrThrow()
             syncWithServer(giftClient, currentUserId, forceRefresh = true)
-            if (!claimed.hasPendingChoices) {
+            if (offerGlobalEquipPrompt && !claimed.hasPendingChoices) {
                 maybeOfferEquipPrompt(claimed)
             }
         }
@@ -388,12 +396,15 @@ class GiftManager private constructor(private val context: Context) {
         grantId: String,
         selectedBySlot: Map<String, List<String>>,
         currentUserId: String,
+        offerGlobalEquipPrompt: Boolean = true,
     ): Result<GiftGrantRecord> {
         val res = giftClient.finalizeGrantChoices(grantId, selectedBySlot)
         if (res.isSuccess) {
             val finalized = res.getOrThrow()
             syncWithServer(giftClient, currentUserId, forceRefresh = true)
-            maybeOfferEquipPrompt(finalized)
+            if (offerGlobalEquipPrompt) {
+                maybeOfferEquipPrompt(finalized)
+            }
         }
         return res
     }
@@ -450,11 +461,7 @@ class GiftManager private constructor(private val context: Context) {
     }
 
     private fun maybeOfferEquipPrompt(grant: GiftGrantRecord) {
-        val hasEquippableCosmetic = grant.entitlements.any {
-            it is com.euthopiar.core.gifts.GiftEntitlement.CosmeticUnlock &&
-                (it.slot == CosmeticSlot.AVATAR_PRESET || it.slot == CosmeticSlot.PIXEL_BANNER)
-        }
-        if (hasEquippableCosmetic) {
+        if (grantHasEquippableCosmetics(grant)) {
             _pendingEquipPromptGrant.value = grant
         }
     }
@@ -485,6 +492,15 @@ class GiftManager private constructor(private val context: Context) {
 
     companion object {
         private const val VERSION_CHECK_MIN_INTERVAL_MS = 30_000L
+
+        internal fun grantHasEquippableCosmetics(grant: GiftGrantRecord): Boolean =
+            grant.entitlements.any { ent ->
+                (ent is GiftEntitlement.CosmeticUnlock &&
+                    (ent.slot == CosmeticSlot.AVATAR_PRESET || ent.slot == CosmeticSlot.PIXEL_BANNER)) ||
+                    (ent is GiftEntitlement.FeatureUnlock &&
+                        (ent.key == EntitlementSnapshot.ALL_COSMETICS_ACCESS_FEATURE ||
+                            ent.key == EntitlementSnapshot.CREATOR_ALL_ACCESS_FEATURE))
+            }
 
         @Volatile
         private var INSTANCE: GiftManager? = null

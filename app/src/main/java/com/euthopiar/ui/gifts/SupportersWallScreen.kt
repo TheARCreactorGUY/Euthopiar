@@ -1,10 +1,16 @@
 package com.euthopiar.ui.gifts
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,14 +22,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Coffee
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WorkspacePremium
@@ -41,22 +44,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.euthopiar.core.BuildConfig as CoreBuildConfig
 import com.euthopiar.core.gifts.BmacSupporterEntry
 import com.euthopiar.data.common.DonationConfig
 import com.euthopiar.data.gifts.GiftManager
+import com.euthopiar.data.preferences.GlassStyle
 import com.euthopiar.data.sync.supabase.SupabaseSyncManager
 import com.euthopiar.ui.settings.components.OpenSettingsSectionHeader
 import com.euthopiar.ui.settings.components.SettingsScaffold
 import com.euthopiar.ui.settings.components.SettingsTokens
-import com.euthopiar.ui.settings.components.settingsGlass
 import com.euthopiar.ui.theme.AppFontFamily
 import com.euthopiar.ui.theme.AppGlassTypography
 import com.euthopiar.ui.theme.AppTypography
@@ -64,12 +73,21 @@ import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
+import com.euthopiar.ui.theme.GoldAccent
+import com.euthopiar.ui.theme.LocalAmoledMode
+import com.euthopiar.ui.theme.LocalGlassStyle
+import com.euthopiar.ui.theme.LocalLiquidLightState
+import com.euthopiar.ui.theme.LocalReduceMotion
+import com.euthopiar.ui.theme.Motion
 import com.euthopiar.ui.theme.ShapeCard
 import com.euthopiar.ui.theme.ShapeFull
 import com.euthopiar.ui.theme.ShapeM
+import com.euthopiar.ui.theme.adaptiveGlassPressable
+import com.euthopiar.ui.theme.animateLiquidPressProgress
+import com.euthopiar.ui.theme.liquidGlassButtonEdgeOverlay
 import com.euthopiar.ui.theme.pressable
+import com.euthopiar.ui.theme.rememberLiquidPressState
 import com.euthopiar.ui.theme.tabularNumbers
-import dev.chrisbanes.haze.HazeState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,7 +96,7 @@ import kotlinx.coroutines.launch
 private enum class SupporterFilterTab(val label: String) {
     ALL("All"),
     MEMBERS("Members"),
-    DONATORS("Donators"),
+    SUPPORTERS("Supporters"),
 }
 
 @Composable
@@ -88,9 +106,14 @@ fun SupportersWallScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val syncManager = remember(context) { SupabaseSyncManager.getInstance(context) }
     val giftManager = remember(context) { GiftManager.getInstance(context) }
+    val reduceMotion = LocalReduceMotion.current
+    val isAmoled = LocalAmoledMode.current
+    val isLiquidGlass = LocalGlassStyle.current == GlassStyle.LIQUID
+    val lightState = LocalLiquidLightState.current
 
     val wall by giftManager.supportersWall.collectAsState()
     var isLoading by remember { mutableStateOf(wall == null) }
@@ -105,10 +128,26 @@ fun SupportersWallScreen(
             val res = giftManager.refreshSupportersWall(syncManager.giftClient)
             isLoading = false
             isRefreshing = false
-            res.exceptionOrNull()?.let { err ->
+            res.exceptionOrNull()?.let {
                 if (wall == null) {
-                    loadError = "Unable to load Buy Me a Coffee supporters right now."
+                    loadError = "Unable to load the supporters wall right now."
                 }
+            }
+        }
+    }
+
+    fun openSupportLink() {
+        val opened = runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DonationConfig.BUY_ME_A_COFFEE_URL)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.isSuccess
+        if (!opened) {
+            runCatching {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Buy Me a Coffee", DonationConfig.BUY_ME_A_COFFEE_URL))
+                Toast.makeText(context, "Support link copied to clipboard", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -119,430 +158,464 @@ fun SupportersWallScreen(
 
     val members = remember(wall) { wall?.members.orEmpty() }
     val donators = remember(wall) { wall?.donators.orEmpty() }
+    val membersCount = wall?.membersCount ?: members.size
+    val supportersCount = wall?.donatorsCount ?: donators.size
     val totalCount = members.size + donators.size
 
     SettingsScaffold(
-        title = "BMAC Supporters",
+        title = "Supporters",
         onBack = onBack,
         modifier = modifier,
-    ) { hazeState ->
-        // 1. Hero Community Appreciation Glass Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                .padding(Dimens.spacing16),
-        ) {
+    ) { _ ->
+        // 1. Quiet Editorial Opening + Inline Honor Ledger
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Independent, ad-free, and kept running directly by the community.",
+                style = AppGlassTypography.body.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = SettingsTokens.TextWhite72,
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Inline typographic honor summary + subtle refresh trigger
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .settingsGlass(
-                            shape = RoundedCornerShape(SettingsTokens.RadiusTileEmblem),
-                            hazeState = hazeState,
-                            blurRadius = 18.dp,
-                        ),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Coffee,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Community Wall",
-                        style = AppTypography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = EuthopiarColors.TextWhite96,
-                        ),
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(GoldAccent),
                     )
                     Text(
-                        text = "Buy Me a Coffee members & donators helping keep Euthopiar independent.",
-                        style = AppGlassTypography.caption,
+                        text = buildString {
+                            append("$membersCount ")
+                            append(if (membersCount == 1) "member" else "members")
+                            append("  ·  ")
+                            append("$supportersCount ")
+                            append(if (supportersCount == 1) "supporter" else "supporters")
+                        },
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            color = SettingsTokens.TextWhite96,
+                        ).tabularNumbers(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 
                 Box(
                     modifier = Modifier
-                        .size(Dimens.minTouchTarget)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .pressable(
-                            scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                        .adaptiveGlassPressable(
+                            liquidSwellScale = 1.08f,
+                            frostedScaleDown = EuthopiarMotionTokens.PressScaleCompact,
                             role = Role.Button,
-                            onClickLabel = "Refresh Supporters Wall",
+                            onClickLabel = "Refresh supporters wall",
                             onClick = { if (!isRefreshing) loadWall(isManual = true) },
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isRefreshing) {
                         CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp),
+                            color = GoldAccent,
+                            strokeWidth = 1.75.dp,
+                            modifier = Modifier.size(16.dp),
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = "Refresh",
-                            tint = EuthopiarColors.TextWhite88,
-                            modifier = Modifier.size(20.dp),
+                            tint = SettingsTokens.TextWhite72,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(Dimens.spacing16))
+            // Warm subtle gold accent divider
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(SettingsTokens.HairlineWidth)
+                    .background(
+                        Brush.horizontalGradient(
+                            0.0f to GoldAccent.copy(alpha = 0.45f),
+                            0.45f to SettingsTokens.HairlineDivider,
+                            1.0f to Color.Transparent,
+                        ),
+                    ),
+            )
 
-            // Tabular Metrics Row (Obsidian chrome)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SupporterMetricTile(
-                    value = (wall?.membersCount ?: members.size).toString(),
-                    label = "Active Members",
-                    modifier = Modifier.weight(1f),
-                )
-                SupporterMetricTile(
-                    value = (wall?.donatorsCount ?: donators.size).toString(),
-                    label = "Donators",
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(Dimens.spacing16))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                        .clip(ShapeFull)
-                        .background(Color.White)
-                        .pressable(
-                            scaleDown = EuthopiarMotionTokens.PressScaleLarge,
-                            role = Role.Button,
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(DonationConfig.BUY_ME_A_COFFEE_URL))
-                                    )
-                                }
-                            },
-                        )
-                        .padding(horizontal = Dimens.spacing12),
-                    contentAlignment = Alignment.Center,
+            // Action row (Support + Gift Box)
+            if (CoreBuildConfig.IS_SIDELOAD_BUILD || onOpenGiftBox != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = "Join on BMAC",
-                            style = AppGlassTypography.primaryButton.copy(fontSize = 13.sp),
-                            maxLines = 1,
-                        )
-                        Icon(
-                            imageVector = Icons.Outlined.OpenInNew,
-                            contentDescription = null,
-                            tint = EuthopiarColors.TextDark,
-                            modifier = Modifier.size(13.dp),
-                        )
-                    }
-                }
-
-                if (onOpenGiftBox != null) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                            .clip(ShapeFull)
-                            .background(EuthopiarColors.SurfaceSubtle)
-                            .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, ShapeFull)
-                            .pressable(
-                                scaleDown = EuthopiarMotionTokens.PressScaleLarge,
-                                role = Role.Button,
-                                onClick = onOpenGiftBox,
-                            )
-                            .padding(horizontal = Dimens.spacing12),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    if (CoreBuildConfig.IS_SIDELOAD_BUILD) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .adaptiveGlassPressable(
+                                    liquidSwellScale = 1.03f,
+                                    frostedScaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                                    role = Role.Button,
+                                    onClickLabel = "Support on Buy Me a Coffee",
+                                    onClick = ::openSupportLink,
+                                )
+                                .clip(ShapeFull)
+                                .background(if (isLiquidGlass) Color.White.copy(alpha = 0.96f) else Color.White)
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CardGiftcard,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "Claim Perks",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    color = Color.White,
-                                ),
-                                maxLines = 1,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Coffee,
+                                    contentDescription = null,
+                                    tint = EuthopiarColors.TextDark,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = "Buy Me a Coffee",
+                                    style = AppGlassTypography.primaryButton.copy(fontSize = 13.sp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.OpenInNew,
+                                    contentDescription = null,
+                                    tint = EuthopiarColors.TextDark.copy(alpha = 0.72f),
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    if (onOpenGiftBox != null) {
+                        val giftPressState = rememberLiquidPressState()
+                        val giftPressProgress = animateLiquidPressProgress(
+                            isPressed = giftPressState.isPressed,
+                            enabled = isLiquidGlass,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .then(if (CoreBuildConfig.IS_SIDELOAD_BUILD) Modifier.weight(0.82f) else Modifier.fillMaxWidth())
+                                .height(46.dp)
+                                .adaptiveGlassPressable(
+                                    pressState = giftPressState,
+                                    liquidSwellScale = 1.03f,
+                                    frostedScaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                                    role = Role.Button,
+                                    onClickLabel = "Open Gift Box",
+                                    onClick = onOpenGiftBox,
+                                )
+                                .clip(ShapeFull)
+                                .background(
+                                    if (isLiquidGlass) Color.White.copy(alpha = 0.09f)
+                                    else EuthopiarColors.SurfaceSubtle,
+                                )
+                                .then(
+                                    if (isLiquidGlass) {
+                                        Modifier.liquidGlassButtonEdgeOverlay(
+                                            shape = ShapeFull,
+                                            isAmoled = isAmoled,
+                                            pressProgress = giftPressProgress,
+                                            touchNormalized = giftPressState.touchNormalized,
+                                            lightState = lightState,
+                                        )
+                                    } else {
+                                        Modifier.border(
+                                            EuthopiarGlassTokens.HairlineWidth,
+                                            EuthopiarGlassTokens.HairlineBorder,
+                                            ShapeFull,
+                                        )
+                                    },
+                                )
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CardGiftcard,
+                                    contentDescription = null,
+                                    tint = GoldAccent,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = "Gift Box",
+                                    style = TextStyle(
+                                        fontFamily = AppFontFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        color = Color.White,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // 2. Segmented Filter Strip
-        Spacer(modifier = Modifier.height(Dimens.spacing16))
+        // 2. Clean Monochrome Segmented Filter Bar
+        Spacer(modifier = Modifier.height(20.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .clip(ShapeFull)
+                .background(EuthopiarColors.SurfaceSubtle)
+                .border(SettingsTokens.HairlineWidth, SettingsTokens.HairlineDivider, ShapeFull)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             SupporterFilterTab.entries.forEach { tab ->
                 val count = when (tab) {
                     SupporterFilterTab.ALL -> totalCount
                     SupporterFilterTab.MEMBERS -> members.size
-                    SupporterFilterTab.DONATORS -> donators.size
+                    SupporterFilterTab.SUPPORTERS -> donators.size
                 }
                 val selected = activeFilter == tab
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) Color.White else Color.Transparent,
+                    animationSpec = if (reduceMotion) snap() else tween(Motion.DurationMicro, easing = Motion.EaseOutQuint),
+                    label = "supporterTabBg_${tab.name}",
+                )
+                val pillInk by animateColorAsState(
+                    targetValue = if (selected) EuthopiarColors.TextDark else SettingsTokens.TextWhite72,
+                    animationSpec = if (reduceMotion) snap() else tween(Motion.DurationMicro, easing = Motion.EaseOutQuint),
+                    label = "supporterTabInk_${tab.name}",
+                )
                 Box(
                     modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
                         .clip(ShapeFull)
-                        .background(if (selected) Color.White else EuthopiarColors.SurfaceSubtle)
-                        .border(
-                            width = EuthopiarGlassTokens.HairlineWidth,
-                            color = if (selected) Color.White else EuthopiarGlassTokens.HairlineBorder,
-                            shape = ShapeFull,
-                        )
+                        .background(pillBg)
                         .pressable(
                             scaleDown = EuthopiarMotionTokens.PressScaleCompact,
-                            role = Role.Button,
-                            onClick = { activeFilter = tab },
+                            role = Role.Tab,
+                            onClick = {
+                                if (!selected) {
+                                    try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
+                                    activeFilter = tab
+                                }
+                            },
                         )
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "${tab.label} ($count)",
+                        text = if (totalCount > 0) "${tab.label} · $count" else tab.label,
                         style = TextStyle(
                             fontFamily = AppFontFamily,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             fontSize = 12.sp,
-                            color = if (selected) EuthopiarColors.TextDark else EuthopiarColors.TextWhite82,
+                            color = pillInk,
                         ).tabularNumbers(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
 
-        // 3. Body Content (Loading / Error / Empty / Members & Donators Lists)
+        // 3. Honor Roll Body (Loading / Error / Empty / Members & Supporters)
         when {
             isLoading -> {
-                Spacer(modifier = Modifier.height(Dimens.spacing24))
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                        .padding(Dimens.spacing24),
-                    contentAlignment = Alignment.Center,
+                        .padding(vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "Loading verified supporters...",
-                            style = AppGlassTypography.caption,
-                        )
-                    }
+                    CircularProgressIndicator(
+                        color = GoldAccent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Loading verified supporters...",
+                        style = AppGlassTypography.caption.copy(color = SettingsTokens.TextWhite54),
+                    )
                 }
             }
 
             loadError != null && totalCount == 0 -> {
-                Spacer(modifier = Modifier.height(Dimens.spacing24))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                        .padding(Dimens.spacing20),
+                        .padding(vertical = 32.dp),
+                    horizontalAlignment = Alignment.Start,
                 ) {
                     Text(
                         text = loadError.orEmpty(),
-                        style = AppGlassTypography.body,
+                        style = AppGlassTypography.body.copy(color = SettingsTokens.TextWhite72),
                     )
-                    Spacer(modifier = Modifier.height(Dimens.spacing12))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Box(
                         modifier = Modifier
                             .defaultMinSize(minHeight = 40.dp)
-                            .clip(ShapeFull)
-                            .background(Color.White)
-                            .pressable(
-                                scaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                            .adaptiveGlassPressable(
+                                liquidSwellScale = 1.03f,
+                                frostedScaleDown = EuthopiarMotionTokens.PressScaleLarge,
                                 role = Role.Button,
                                 onClick = { loadWall(isManual = true) },
                             )
-                            .padding(horizontal = 16.dp),
+                            .clip(ShapeFull)
+                            .background(Color.White)
+                            .padding(horizontal = 18.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "Try Again",
-                            style = AppGlassTypography.primaryButton.copy(fontSize = 12.sp),
+                            text = "Try again",
+                            style = AppGlassTypography.primaryButton.copy(fontSize = 13.sp),
                         )
                     }
                 }
             }
 
             totalCount == 0 -> {
-                Spacer(modifier = Modifier.height(Dimens.spacing24))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                        .padding(Dimens.spacing20),
+                        .padding(top = 24.dp)
+                        .clip(ShapeCard)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    GoldAccent.copy(alpha = 0.06f),
+                                    EuthopiarColors.SurfaceSubtle,
+                                ),
+                            ),
+                        )
+                        .border(SettingsTokens.HairlineWidth, GoldAccent.copy(alpha = 0.24f), ShapeCard)
+                        .padding(20.dp),
                 ) {
                     Text(
-                        text = "First supporter spots are open",
-                        style = AppTypography.titleSmall.copy(color = Color.White),
+                        text = "The honor roll is open",
+                        style = AppTypography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        ),
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Every verified Buy Me a Coffee member and donator appears here cleanly with their badge — emails remain strictly private.",
-                        style = AppGlassTypography.caption,
+                        text = "Verified Buy Me a Coffee members and one-time supporters appear here automatically with their tier badge. Email addresses are never displayed.",
+                        style = AppGlassTypography.body.copy(
+                            fontSize = 13.sp,
+                            color = SettingsTokens.TextWhite72,
+                        ),
                     )
                 }
             }
 
             else -> {
-                if (activeFilter != SupporterFilterTab.DONATORS && members.isNotEmpty()) {
-                    OpenSettingsSectionHeader(title = "Buy Me a Coffee members (${members.size})")
-                    Spacer(modifier = Modifier.height(Dimens.spacing8))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (activeFilter != SupporterFilterTab.SUPPORTERS && members.isNotEmpty()) {
+                    OpenSettingsSectionHeader(title = "Monthly members (${members.size})")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         members.forEach { supporter ->
-                            SupporterWallEntryRow(supporter = supporter, hazeState = hazeState)
+                            PatronSpotlightCard(supporter = supporter)
                         }
                     }
                 }
 
                 if (activeFilter != SupporterFilterTab.MEMBERS && donators.isNotEmpty()) {
-                    OpenSettingsSectionHeader(title = "Donators (${donators.size})")
-                    Spacer(modifier = Modifier.height(Dimens.spacing8))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OpenSettingsSectionHeader(title = "Community supporters (${donators.size})")
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         donators.forEach { supporter ->
-                            SupporterWallEntryRow(supporter = supporter, hazeState = hazeState)
+                            SupporterLedgerRow(supporter = supporter)
                         }
                     }
                 }
 
                 val filteredEmpty = (activeFilter == SupporterFilterTab.MEMBERS && members.isEmpty()) ||
-                    (activeFilter == SupporterFilterTab.DONATORS && donators.isEmpty())
+                    (activeFilter == SupporterFilterTab.SUPPORTERS && donators.isEmpty())
                 if (filteredEmpty) {
-                    Spacer(modifier = Modifier.height(Dimens.spacing20))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .settingsGlass(shape = ShapeCard, hazeState = hazeState)
-                            .padding(Dimens.spacing16),
-                    ) {
-                        Text(
-                            text = if (activeFilter == SupporterFilterTab.MEMBERS) {
-                                "No active BMAC members listed yet."
-                            } else {
-                                "No one-time BMAC donators listed yet."
-                            },
-                            style = AppGlassTypography.caption,
-                        )
-                    }
+                    Text(
+                        text = if (activeFilter == SupporterFilterTab.MEMBERS) {
+                            "No active monthly members listed yet."
+                        } else {
+                            "No one-time supporters listed yet."
+                        },
+                        style = AppGlassTypography.body.copy(
+                            fontSize = 13.sp,
+                            color = SettingsTokens.TextWhite54,
+                        ),
+                        modifier = Modifier.padding(vertical = 28.dp),
+                    )
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun SupporterMetricTile(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(ShapeM)
-            .background(EuthopiarColors.SurfaceSubtle)
-            .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, ShapeM)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
+        // Quiet privacy footer
+        Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = value,
-            style = AppTypography.titleLarge.tabularNumbers().copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 20.sp,
-                color = Color.White,
-            ),
-            maxLines = 1,
-        )
-        Text(
-            text = label,
+            text = "Names and public notes come directly from Buy Me a Coffee. Emails remain strictly private.",
             style = AppGlassTypography.caption.copy(
                 fontSize = 11.sp,
-                color = EuthopiarColors.TextWhite54,
+                color = SettingsTokens.TextWhite42,
             ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun SupporterWallEntryRow(
+private fun PatronSpotlightCard(
     supporter: BmacSupporterEntry,
-    hazeState: HazeState?,
 ) {
-    val accent = remember(supporter.accentHex) { parseSupporterAccent(supporter.accentHex) }
+    val accent = remember(supporter.accentHex) { parseSupporterAccent(supporter.accentHex, defaultColor = GoldAccent) }
     val initial = remember(supporter.displayName) {
         supporter.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "E"
     }
-    val dateText = remember(supporter.supportedAtMs) {
-        if (supporter.supportedAtMs > 0L) {
-            SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(supporter.supportedAtMs))
-        } else {
-            null
-        }
-    }
+    val dateText = remember(supporter.supportedAtMs) { formatSupporterDate(supporter.supportedAtMs) }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .settingsGlass(shape = ShapeM, hazeState = hazeState)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(ShapeM)
+            .background(
+                Brush.horizontalGradient(
+                    0.0f to accent.copy(alpha = 0.08f),
+                    0.55f to EuthopiarColors.SurfaceSubtle,
+                    1.0f to EuthopiarColors.SurfaceSubtle,
+                ),
+            )
+            .border(0.75.dp, accent.copy(alpha = 0.34f), ShapeM)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.Top,
     ) {
         Box(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(EuthopiarColors.SurfaceSubtle)
-                .border(
-                    width = if (supporter.isMembership || supporter.isFeatured) 1.dp else EuthopiarGlassTokens.HairlineWidth,
-                    color = accent.copy(alpha = if (supporter.isMembership || supporter.isFeatured) 0.55f else 0.24f),
-                    shape = CircleShape,
-                ),
+                .background(accent.copy(alpha = 0.12f))
+                .border(1.dp, accent.copy(alpha = 0.62f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -560,85 +633,227 @@ private fun SupporterWallEntryRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = supporter.displayName,
-                    style = TextStyle(
-                        fontFamily = AppFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        color = Color.White,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(ShapeFull)
-                        .background(EuthopiarColors.SurfaceElevated)
-                        .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, ShapeFull)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = supporter.tierLabel,
+                        text = supporter.displayName,
                         style = TextStyle(
                             fontFamily = AppFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 10.sp,
-                            color = EuthopiarColors.TextWhite88,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            color = Color.White,
                         ),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    Box(
+                        modifier = Modifier
+                            .clip(ShapeFull)
+                            .background(accent.copy(alpha = 0.14f))
+                            .border(SettingsTokens.HairlineWidth, accent.copy(alpha = 0.42f), ShapeFull)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = supporter.tierLabel,
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.sp,
+                                color = accent,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Icon(
+                    imageVector = Icons.Outlined.WorkspacePremium,
+                    contentDescription = "Monthly Member",
+                    tint = accent.copy(alpha = 0.88f),
+                    modifier = Modifier.size(16.dp),
+                )
             }
 
             if (!supporter.publicNote.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = supporter.publicNote.orEmpty(),
-                    style = AppGlassTypography.caption.copy(
-                        fontSize = 12.sp,
-                        color = EuthopiarColors.TextWhite72,
+                    text = "\"${supporter.publicNote.orEmpty().trim()}\"",
+                    style = AppGlassTypography.body.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = SettingsTokens.TextWhite72,
                     ),
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
             if (dateText != null) {
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 Text(
-                    text = if (supporter.isMembership) "Member · $dateText" else dateText,
+                    text = "Member since $dateText",
                     style = AppGlassTypography.caption.copy(
-                        fontSize = 10.sp,
-                        color = EuthopiarColors.TextWhite54,
+                        fontSize = 11.sp,
+                        color = SettingsTokens.TextWhite42,
                     ).tabularNumbers(),
                 )
             }
         }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Icon(
-            imageVector = when {
-                supporter.isMembership -> Icons.Outlined.WorkspacePremium
-                supporter.isFeatured -> Icons.Outlined.AutoAwesome
-                else -> Icons.Outlined.FavoriteBorder
-            },
-            contentDescription = null,
-            tint = if (supporter.isMembership || supporter.isFeatured) accent.copy(alpha = 0.85f) else EuthopiarColors.TextWhite45,
-            modifier = Modifier.size(16.dp),
-        )
     }
 }
 
-private fun parseSupporterAccent(hex: String?): Color {
+@Composable
+private fun SupporterLedgerRow(
+    supporter: BmacSupporterEntry,
+) {
+    val accent = remember(supporter.accentHex, supporter.isFeatured) {
+        parseSupporterAccent(
+            supporter.accentHex,
+            defaultColor = if (supporter.isFeatured) GoldAccent else Color.White,
+        )
+    }
+    val initial = remember(supporter.displayName) {
+        supporter.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "E"
+    }
+    val dateText = remember(supporter.supportedAtMs) { formatSupporterDate(supporter.supportedAtMs) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawLine(
+                    color = SettingsTokens.HairlineDivider,
+                    start = Offset(0f, size.height),
+                    end = Offset(size.width, size.height),
+                    strokeWidth = SettingsTokens.HairlineWidth.toPx(),
+                )
+            }
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(
+                    if (supporter.isFeatured) accent.copy(alpha = 0.12f)
+                    else EuthopiarColors.SurfaceSubtle,
+                )
+                .border(
+                    width = if (supporter.isFeatured) 0.85.dp else SettingsTokens.HairlineWidth,
+                    color = if (supporter.isFeatured) accent.copy(alpha = 0.48f) else SettingsTokens.HairlineBorder,
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = initial,
+                style = TextStyle(
+                    fontFamily = AppFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = Color.White,
+                ),
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = supporter.displayName,
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            color = SettingsTokens.TextWhite96,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (supporter.isFeatured) {
+                        Icon(
+                            imageVector = Icons.Outlined.AutoAwesome,
+                            contentDescription = "Featured Supporter",
+                            tint = GoldAccent.copy(alpha = 0.85f),
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+
+                if (dateText != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = dateText,
+                        style = AppGlassTypography.caption.copy(
+                            fontSize = 11.sp,
+                            color = SettingsTokens.TextWhite42,
+                        ).tabularNumbers(),
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            if (supporter.tierLabel.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = supporter.tierLabel,
+                    style = AppGlassTypography.caption.copy(
+                        fontSize = 11.sp,
+                        color = if (supporter.isFeatured) GoldAccent.copy(alpha = 0.86f) else SettingsTokens.TextWhite54,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (!supporter.publicNote.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = "\"${supporter.publicNote.orEmpty().trim()}\"",
+                    style = AppGlassTypography.caption.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = SettingsTokens.TextWhite72,
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private fun formatSupporterDate(supportedAtMs: Long): String? {
+    if (supportedAtMs <= 0L) return null
+    return SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(supportedAtMs))
+}
+
+private fun parseSupporterAccent(hex: String?, defaultColor: Color = GoldAccent): Color {
     val clean = hex?.trim().orEmpty()
-    if (clean.isEmpty()) return Color.White
+    if (clean.isEmpty()) return defaultColor
     return runCatching {
         Color(android.graphics.Color.parseColor(clean))
-    }.getOrDefault(Color.White)
+    }.getOrDefault(defaultColor)
 }

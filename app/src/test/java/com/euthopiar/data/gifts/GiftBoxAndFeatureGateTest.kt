@@ -5,7 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.euthopiar.core.gifts.CosmeticSlot
 import com.euthopiar.core.gifts.EntitlementSnapshot
 import com.euthopiar.core.gifts.GiftEntitlement
+import com.euthopiar.core.gifts.GiftGrantRecord
 import com.euthopiar.core.gifts.UnlockedCosmeticItem
+import com.euthopiar.ui.gifts.hasEquippableCosmetics
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -145,11 +147,18 @@ class GiftBoxAndFeatureGateTest {
         val avatars = catalog[CosmeticSlot.AVATAR_PRESET].orEmpty()
         val banners = catalog[CosmeticSlot.PIXEL_BANNER].orEmpty()
 
-        assertEquals(PixelArtCatalog.bundledAvatarKeys.size + 10, avatars.size)
+        assertEquals(
+            PixelArtCatalog.bundledAnimatedAvatarKeys.size + PixelArtCatalog.bundledAvatarKeys.size + 10,
+            avatars.size
+        )
         assertEquals(avatars.size, avatars.map { it.key }.distinct().size)
         assertEquals(PixelArtCatalog.bundledBannerKeys.size, banners.size)
         assertTrue(banners.any { it.key == "pixel.zen_courtyard" })
         assertTrue(avatars.any { it.key == "gift:premium_avatar_10" })
+        assertTrue(avatars.any { it.key == "gift:pixel_cyber_cat" })
+        assertTrue(avatars.any { it.key == "gift:pixel_cinema_bot" })
+        assertTrue(avatars.any { it.key == "gift:pixel_sky_owl" })
+        assertTrue(avatars.any { it.key == "gift:pixel_mint_shiba" })
 
         val normal = EntitlementSnapshot.EMPTY.withBundledCatalogIfAllAccess(catalog)
         assertTrue(normal.unlockedAvatars().isEmpty())
@@ -179,5 +188,62 @@ class GiftBoxAndFeatureGateTest {
         )
         assertTrue(GiftManager.humanizeGiftError("TRANSFER_COOLDOWN_ACTIVE", null).contains("7 days"))
         assertTrue(GiftManager.humanizeGiftError("CLAIM_OWNED_BY_OTHER_ACCOUNT", null).contains("another Google account"))
+    }
+
+    @Test
+    fun `GiftGrantRecord hasEquippableCosmetics detects cosmetics and all-cosmetics grants while skipping badge-only grants`() {
+        val avatarGrant = GiftGrantRecord(
+            id = "g-avatar",
+            entitlements = listOf(
+                GiftEntitlement.CosmeticUnlock(
+                    slot = CosmeticSlot.AVATAR_PRESET,
+                    key = "gift:neon_fox",
+                    label = "Neon Fox",
+                )
+            ),
+        )
+        val bannerGrant = GiftGrantRecord(
+            id = "g-banner",
+            entitlements = listOf(
+                GiftEntitlement.CosmeticUnlock(
+                    slot = CosmeticSlot.PIXEL_BANNER,
+                    key = "pixel.neon_skyline",
+                    label = "Neon Skyline",
+                )
+            ),
+        )
+        val allCosmeticsGrant = GiftGrantRecord(
+            id = "g-tier3",
+            entitlements = listOf(
+                GiftEntitlement.FeatureUnlock(
+                    key = EntitlementSnapshot.ALL_COSMETICS_ACCESS_FEATURE,
+                    label = "All Cosmetics",
+                )
+            ),
+        )
+        val creatorAllAccessGrant = GiftGrantRecord(
+            id = "g-vip",
+            entitlements = listOf(
+                GiftEntitlement.FeatureUnlock(
+                    key = EntitlementSnapshot.CREATOR_ALL_ACCESS_FEATURE,
+                    label = "Creator All-Access",
+                )
+            ),
+        )
+        val badgeOnlyGrant = GiftGrantRecord(
+            id = "g-badge",
+            entitlements = listOf(
+                GiftEntitlement.BadgeGrant(
+                    key = "og_pioneer",
+                    label = "OG Pioneer",
+                )
+            ),
+        )
+
+        assertTrue(avatarGrant.hasEquippableCosmetics())
+        assertTrue(bannerGrant.hasEquippableCosmetics())
+        assertTrue(allCosmeticsGrant.hasEquippableCosmetics())
+        assertTrue(creatorAllAccessGrant.hasEquippableCosmetics())
+        assertFalse(badgeOnlyGrant.hasEquippableCosmetics())
     }
 }

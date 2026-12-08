@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,11 +41,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -59,8 +64,11 @@ import com.euthopiar.core.gifts.UnlockedCosmeticItem
 import com.euthopiar.data.gifts.GiftManager
 import com.euthopiar.data.gifts.LocalEntitlements
 import com.euthopiar.data.gifts.PixelArtCatalog
+import com.euthopiar.data.preferences.GlassStyle
 import com.euthopiar.data.sync.supabase.SupabaseSyncManager
-import com.euthopiar.ui.components.RegisterSeparateOverlayWindow
+import com.euthopiar.ui.components.IsolateSeparateWindowOverlayLocals
+import com.euthopiar.ui.components.RegisterInWindowGlassOverlay
+import com.euthopiar.ui.components.rememberWindowSafeGlassOverlayHost
 import com.euthopiar.ui.profile.GiftedAvatarThumbnail
 import com.euthopiar.ui.profile.HairlineDivider
 import com.euthopiar.ui.theme.AppFontFamily
@@ -69,13 +77,23 @@ import com.euthopiar.ui.theme.ApplyWindowBlurEffect
 import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
+import com.euthopiar.ui.theme.EuthopiarLiquidGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
+import com.euthopiar.ui.theme.GoldAccent
+import com.euthopiar.ui.theme.HudExitEasing
+import com.euthopiar.ui.theme.LocalAmoledMode
+import com.euthopiar.ui.theme.LocalGlassStyle
+import com.euthopiar.ui.theme.LocalReduceMotion
+import com.euthopiar.ui.theme.Motion
 import com.euthopiar.ui.theme.ShapeDialog
 import com.euthopiar.ui.theme.ShapeFull
 import com.euthopiar.ui.theme.ShapeM
+import com.euthopiar.ui.theme.adaptiveGlassPressable
 import com.euthopiar.ui.theme.euthopiarGlassCard
 import com.euthopiar.ui.theme.glassElevationShadow
 import com.euthopiar.ui.theme.pressable
+import com.euthopiar.ui.theme.tabularNumbers
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
 private data class PickableCosmeticOption(
@@ -177,21 +195,60 @@ fun TierChoicePickerDialog(
         reqCount == 0 || selectedBySlot[slotKey].orEmpty().size == reqCount
     }
 
-    Dialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        RegisterSeparateOverlayWindow()
-        ApplyWindowBlurEffect(dismissing = isSubmitting)
+    val reduceMotion = LocalReduceMotion.current
+    val isAmoled = LocalAmoledMode.current
+    val isLiquidGlass = LocalGlassStyle.current == GlassStyle.LIQUID
+    val dialogProgress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    var isClosing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (reduceMotion) {
+            dialogProgress.snapTo(1f)
+        } else {
+            dialogProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = if (isLiquidGlass) {
+                    EuthopiarMotionTokens.SpringLiquidDialogEnter
+                } else {
+                    EuthopiarMotionTokens.SpringDialogScale
+                },
+            )
+        }
+    }
+
+    val safeDismiss: () -> Unit = {
+        if (!isSubmitting && !isClosing) {
+            isClosing = true
+            if (reduceMotion) {
+                onDismiss()
+            } else {
+                coroutineScope.launch {
+                    dialogProgress.animateTo(0f, tween(Motion.DurationExit, easing = HudExitEasing))
+                    onDismiss()
+                }
+            }
+        }
+    }
+
+    val animVal = dialogProgress.value.coerceIn(0f, 1.05f)
+    val initialScale = if (isLiquidGlass) EuthopiarMotionTokens.LiquidDialogInitialScale else EuthopiarMotionTokens.DialogInitialScale
+    val cardScale = if (reduceMotion) 1f else initialScale + (1f - initialScale) * animVal
+    val cardAlpha = if (reduceMotion) 1f else animVal.coerceIn(0f, 1f)
+    val targetScrim = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimAlpha else EuthopiarGlassTokens.ScrimAlpha
+    val scrimTint = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimTint else Color.Black
+    val scrimAlpha = if (reduceMotion) targetScrim else (targetScrim * animVal).coerceIn(0f, targetScrim)
+
+    val renderPickerBody: @Composable (HazeState?) -> Unit = { activeHaze ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = EuthopiarGlassTokens.ScrimAlpha))
+                .background(scrimTint.copy(alpha = scrimAlpha))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = { if (!isSubmitting) onDismiss() },
+                    onClick = safeDismiss,
                 )
+                .safeDrawingPadding()
                 .padding(Dimens.spacing20),
             contentAlignment = Alignment.Center,
         ) {
@@ -200,8 +257,23 @@ fun TierChoicePickerDialog(
                     .widthIn(max = 500.dp)
                     .fillMaxWidth()
                     .heightIn(max = 680.dp)
-                    .glassElevationShadow(cornerRadius = 24.dp)
-                    .euthopiarGlassCard(shape = ShapeDialog, blurRadius = EuthopiarGlassTokens.BlurRadius)
+                    .graphicsLayer {
+                        scaleX = cardScale
+                        scaleY = cardScale
+                        alpha = cardAlpha
+                    }
+                    .glassElevationShadow(
+                        cornerRadius = EuthopiarGlassTokens.RadiusDialog,
+                        elevationAlpha = if (isLiquidGlass) 0.38f else 0.24f,
+                        ambientBlur = 22.dp,
+                        ambientDrop = 10.dp,
+                    )
+                    .euthopiarGlassCard(
+                        shape = ShapeDialog,
+                        hazeState = activeHaze,
+                        isAmoled = isAmoled,
+                        useSpecularBrush = true,
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -217,19 +289,10 @@ fun TierChoicePickerDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "CHOOSE YOUR REWARDS",
-                            style = AppGlassTypography.caption.copy(
-                                color = accentColor,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.8.sp,
-                            ),
+                            text = grant.title,
+                            style = AppGlassTypography.sheetTitle.copy(fontSize = 19.sp),
                         )
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = grant.title,
-                            style = AppGlassTypography.sheetTitle.copy(fontSize = 18.sp),
-                        )
                         Text(
                             text = "Select your supporter rewards below. Items you already own stay marked so you never waste a pick.",
                             style = AppGlassTypography.caption,
@@ -275,10 +338,10 @@ fun TierChoicePickerDialog(
                         )
                         Text(
                             text = "${picked.size} / $targetCount picked",
-                            style = AppGlassTypography.caption.copy(
+                            style = AppGlassTypography.caption.tabularNumbers().copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (picked.size == targetCount) Color(0xFF6EF2B7) else accentColor,
+                                color = if (picked.size == targetCount) GoldAccent else accentColor,
                             ),
                         )
                     }
@@ -303,7 +366,7 @@ fun TierChoicePickerDialog(
                                             .background(
                                                 when {
                                                     opt.alreadyOwned -> Color.White.copy(alpha = 0.04f)
-                                                    isPicked -> accentColor.copy(alpha = 0.16f)
+                                                    isPicked -> GoldAccent.copy(alpha = 0.16f)
                                                     else -> EuthopiarColors.SurfaceSubtle
                                                 }
                                             )
@@ -311,7 +374,7 @@ fun TierChoicePickerDialog(
                                                 width = if (isPicked) 2.dp else EuthopiarGlassTokens.HairlineWidth,
                                                 color = when {
                                                     opt.alreadyOwned -> EuthopiarColors.HairlineDividerSubtle
-                                                    isPicked -> accentColor
+                                                    isPicked -> GoldAccent
                                                     else -> EuthopiarGlassTokens.HairlineBorder
                                                 },
                                                 shape = CircleShape,
@@ -342,7 +405,7 @@ fun TierChoicePickerDialog(
                                                     .align(Alignment.BottomEnd)
                                                     .size(16.dp)
                                                     .clip(CircleShape)
-                                                    .background(accentColor),
+                                                    .background(GoldAccent),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
@@ -356,7 +419,7 @@ fun TierChoicePickerDialog(
                                     }
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = if (opt.alreadyOwned) "Owned" else opt.label,
+                                        text = if (opt.alreadyOwned) "Owned" else opt.label.replace("Premium Avatar ", "Edition "),
                                         style = AppGlassTypography.caption.copy(
                                             fontSize = 10.sp,
                                             color = if (opt.alreadyOwned) EuthopiarColors.TextWhite42 else EuthopiarColors.TextWhite72,
@@ -368,11 +431,12 @@ fun TierChoicePickerDialog(
                             }
                         }
                     } else if (slotKey.equals(CosmeticSlot.PIXEL_BANNER.wireName, ignoreCase = true)) {
+                        val columnCount = if (LocalConfiguration.current.screenWidthDp >= 560) 2 else 1
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(Dimens.spacing8),
                         ) {
-                            options.chunked(2).forEach { rowItems ->
+                            options.chunked(columnCount).forEach { rowItems ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8),
@@ -384,14 +448,14 @@ fun TierChoicePickerDialog(
                                                 .weight(1f)
                                                 .clip(ShapeM)
                                                 .background(
-                                                    if (isPicked) accentColor.copy(alpha = 0.14f)
+                                                    if (isPicked) GoldAccent.copy(alpha = 0.14f)
                                                     else EuthopiarColors.SurfaceSubtle
                                                 )
                                                 .border(
                                                     width = if (isPicked) 1.5.dp else EuthopiarGlassTokens.HairlineWidth,
                                                     color = when {
                                                         opt.alreadyOwned -> EuthopiarColors.HairlineDividerSubtle
-                                                        isPicked -> accentColor
+                                                        isPicked -> GoldAccent
                                                         else -> EuthopiarGlassTokens.HairlineBorder
                                                     },
                                                     shape = ShapeM,
@@ -406,17 +470,20 @@ fun TierChoicePickerDialog(
                                                     },
                                                 ),
                                         ) {
-                                            Box {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(68.dp),
+                                            ) {
                                                 PixelArtBannerBackdrop(
                                                     bannerKey = opt.cosmeticKey,
                                                     requireEntitlementCheck = false,
-                                                    topScrimAlpha = 0.14f,
+                                                    animate = isPicked,
+                                                    topScrimAlpha = 0.10f,
                                                     bottomScrimAlpha = 0.24f,
                                                     horizontalLeftScrimAlpha = 0.16f,
                                                     showBottomAccentHairline = isPicked,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .aspectRatio(3.6f),
+                                                    modifier = Modifier.fillMaxSize(),
                                                 )
                                                 if (isPicked) {
                                                     Box(
@@ -425,7 +492,7 @@ fun TierChoicePickerDialog(
                                                             .padding(6.dp)
                                                             .size(18.dp)
                                                             .clip(CircleShape)
-                                                            .background(accentColor),
+                                                            .background(GoldAccent),
                                                         contentAlignment = Alignment.Center,
                                                     ) {
                                                         Icon(
@@ -440,7 +507,7 @@ fun TierChoicePickerDialog(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    .padding(horizontal = 10.dp, vertical = 7.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
@@ -449,7 +516,7 @@ fun TierChoicePickerDialog(
                                                     style = TextStyle(
                                                         fontFamily = AppFontFamily,
                                                         fontWeight = FontWeight.Medium,
-                                                        fontSize = 11.sp,
+                                                        fontSize = 12.sp,
                                                         color = if (opt.alreadyOwned) EuthopiarColors.TextWhite42 else Color.White,
                                                     ),
                                                     maxLines = 1,
@@ -465,7 +532,7 @@ fun TierChoicePickerDialog(
                                             }
                                         }
                                     }
-                                    repeat(2 - rowItems.size) {
+                                    repeat(columnCount - rowItems.size) {
                                         Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
@@ -484,10 +551,10 @@ fun TierChoicePickerDialog(
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = Dimens.minTouchTarget)
                                         .clip(ShapeM)
-                                        .background(if (isPicked) accentColor.copy(alpha = 0.14f) else EuthopiarColors.SurfaceSubtle)
+                                        .background(if (isPicked) GoldAccent.copy(alpha = 0.14f) else EuthopiarColors.SurfaceSubtle)
                                         .border(
                                             width = if (isPicked) 1.5.dp else EuthopiarGlassTokens.HairlineWidth,
-                                            color = if (isPicked) accentColor else EuthopiarGlassTokens.HairlineBorder,
+                                            color = if (isPicked) GoldAccent else EuthopiarGlassTokens.HairlineBorder,
                                             shape = ShapeM,
                                         )
                                         .pressable(
@@ -517,7 +584,7 @@ fun TierChoicePickerDialog(
                                             else -> "Select"
                                         },
                                         style = AppGlassTypography.caption.copy(
-                                            color = if (isPicked) accentColor else EuthopiarColors.TextWhite54,
+                                            color = if (isPicked) GoldAccent else EuthopiarColors.TextWhite54,
                                         ),
                                     )
                                 }
@@ -540,11 +607,10 @@ fun TierChoicePickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                        .clip(ShapeFull)
-                        .background(if (isReadyToConfirm && !isSubmitting) Color.White else Color.White.copy(alpha = 0.16f))
-                        .pressable(
+                        .adaptiveGlassPressable(
                             enabled = isReadyToConfirm && !isSubmitting,
-                            scaleDown = EuthopiarMotionTokens.PressScaleLarge,
+                            liquidSwellScale = 1.03f,
+                            frostedScaleDown = EuthopiarMotionTokens.PressScaleLarge,
                             role = Role.Button,
                             onClick = {
                                 isSubmitting = true
@@ -556,6 +622,7 @@ fun TierChoicePickerDialog(
                                         grantId = grant.id,
                                         selectedBySlot = payload,
                                         currentUserId = userId,
+                                        offerGlobalEquipPrompt = false,
                                     )
                                     isSubmitting = false
                                     res.fold(
@@ -566,6 +633,14 @@ fun TierChoicePickerDialog(
                                         },
                                     )
                                 }
+                            },
+                        )
+                        .clip(ShapeFull)
+                        .background(
+                            when {
+                                !isReadyToConfirm || isSubmitting -> Color.White.copy(alpha = 0.16f)
+                                isLiquidGlass -> Color.White.copy(alpha = 0.96f)
+                                else -> Color.White
                             },
                         )
                         .padding(horizontal = Dimens.spacing16),
@@ -592,6 +667,30 @@ fun TierChoicePickerDialog(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    val overlayHost = rememberWindowSafeGlassOverlayHost()
+    val overlayKey = remember { Any() }
+
+    if (overlayHost != null) {
+        BackHandler { safeDismiss() }
+        RegisterInWindowGlassOverlay(
+            host = overlayHost,
+            key = overlayKey,
+            visible = true,
+        ) { hostHaze ->
+            renderPickerBody(hostHaze)
+        }
+    } else {
+        Dialog(
+            onDismissRequest = safeDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            IsolateSeparateWindowOverlayLocals {
+                ApplyWindowBlurEffect(dismissing = isSubmitting || isClosing)
+                renderPickerBody(null)
             }
         }
     }

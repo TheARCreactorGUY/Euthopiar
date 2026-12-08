@@ -928,9 +928,13 @@ fun AppNavHost(
                 val rawTitle = backStackEntry.arguments?.getString("title")
                 val initialTitle = rawTitle?.takeIf { it.isNotBlank() }
                 val rawPosterUrl = backStackEntry.arguments?.getString("posterUrl")
-                val initialPosterUrl = rawPosterUrl?.takeIf { it.isNotBlank() }
+                val initialPosterUrl = rawPosterUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                    if (url.contains("%3A", ignoreCase = true)) safeDecode(url) else url
+                }
                 val rawLogoUrl = backStackEntry.arguments?.getString("logoUrl")
-                val initialLogoUrl = rawLogoUrl?.takeIf { it.isNotBlank() }
+                val initialLogoUrl = rawLogoUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                    if (url.contains("%3A", ignoreCase = true)) safeDecode(url) else url
+                }
                 MediaDetailsScreen(
                     mediaId = mediaId,
                     provider = provider,
@@ -1406,6 +1410,19 @@ fun AppNavHost(
                 popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
             ) {
                 com.euthopiar.ui.settings.pages.AppearanceSettingsPage(
+                    onBack = { navController.popBackStack() },
+                    onOpenCatalogRegions = { navController.navigateSafely("settings/appearance/catalog_regions") }
+                )
+            }
+
+            composable(
+                route = "settings/appearance/catalog_regions",
+                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
+                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
+                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion) },
+                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
+            ) {
+                com.euthopiar.ui.settings.pages.CatalogRegionsSettingsPage(
                     onBack = { navController.popBackStack() }
                 )
             }

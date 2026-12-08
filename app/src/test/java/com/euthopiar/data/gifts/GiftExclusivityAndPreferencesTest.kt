@@ -195,4 +195,27 @@ class GiftExclusivityAndPreferencesTest {
         profileManager.mergeRemoteProfiles(listOf(explicitClearRemote), allowRemotePinClear = false)
         assertNull(profileManager.profiles.value.first { it.id == prof.id }.equippedPixelBannerKey())
     }
+
+    @Test
+    fun `addProfile transferring cosmetics immediately refreshes activeProfile without switching`() {
+        val activeId = profileManager.activeProfileId.value
+        assertTrue(profileManager.equipGiftedAvatarExclusive(activeId, "gift:neon_fox"))
+        assertTrue(profileManager.equipCosmeticExclusive(activeId, "pixel_banner", "pixel.neon_skyline"))
+
+        assertEquals("gift:neon_fox", profileManager.activeProfile.value.avatarId)
+        assertEquals("pixel.neon_skyline", profileManager.activeProfile.value.equippedPixelBannerKey())
+
+        val second = profileManager.addProfile(
+            name = "Second",
+            avatarPresetId = "gift:neon_fox",
+            equippedCosmetics = mapOf("pixel_banner" to "pixel.neon_skyline"),
+        )
+
+        assertEquals(activeId, profileManager.activeProfile.value.id)
+        assertEquals(DEFAULT_AVATAR_ID, profileManager.activeProfile.value.avatarId)
+        assertEquals(DEFAULT_AVATAR_ID, profileManager.activeProfile.value.avatarPresetId)
+        assertNull(profileManager.activeProfile.value.equippedPixelBannerKey())
+        assertEquals(second.id, profileManager.findProfileWearingAvatar("gift:neon_fox")?.id)
+        assertEquals(second.id, profileManager.findProfileWearingCosmetic("pixel_banner", "pixel.neon_skyline")?.id)
+    }
 }

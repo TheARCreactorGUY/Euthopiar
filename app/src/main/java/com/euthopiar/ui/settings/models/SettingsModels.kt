@@ -88,8 +88,8 @@ enum class SettingsPage(
     ),
     Supporters(
         route = "settings/supporters",
-        title = "BMAC Supporters",
-        subtitle = "Members & donators supporting Euthopiar",
+        title = "Supporters Wall",
+        subtitle = "Members & community supporters",
         category = SettingsCategory.Ecosystem,
         icon = androidx.compose.material.icons.Icons.Outlined.Coffee
     ),
