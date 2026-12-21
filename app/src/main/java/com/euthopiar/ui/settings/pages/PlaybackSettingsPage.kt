@@ -915,84 +915,12 @@ private fun LiveCinemaCaptionStageCard(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacing12)
         ) {
-            // Top Telemetry Row: Resolution Badge + HW Accel Chip
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SettingsMetadataChip(
-                    text = if (quality == "Auto") "Auto (1080p)" else "$quality HD",
-                    hazeState = hazeState
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
-                ) {
-                    // Replay caption animation button
-                    Row(
-                        modifier = Modifier
-                            .clip(ShapeS)
-                            .background(EuthopiarColors.SurfaceMid)
-                            .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeS)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClickLabel = "Replay caption animation",
-                                onClick = onReplay
-                            )
-                            .padding(horizontal = Dimens.spacing8, vertical = Dimens.spacing4),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = null,
-                            tint = EuthopiarColors.TextWhite88,
-                            modifier = Modifier.size(Dimens.iconXS)
-                        )
-                        Text(
-                            text = "Replay",
-                            style = AppTypography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                color = EuthopiarColors.TextWhite82
-                            )
-                        )
-                    }
-
-                    // HW Accel Chip
-                    Box(
-                        modifier = Modifier
-                            .graphicsLayer { alpha = hwChipAlpha }
-                            .clip(ShapeS)
-                            .background(EuthopiarColors.SurfaceMid)
-                            .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeS)
-                            .padding(horizontal = Dimens.spacing8, vertical = Dimens.spacing4),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacing4)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Memory,
-                                contentDescription = null,
-                                tint = EuthopiarColors.TextWhite96,
-                                modifier = Modifier.size(Dimens.iconXS)
-                            )
-                            Text(
-                                text = "HW Accel",
-                                style = AppTypography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    color = EuthopiarColors.TextWhite82
-                                )
-                            )
-                        }
-                    }
-                }
-            }
+            LiveCinemaTopTelemetryRow(
+                quality = quality,
+                hwChipAlpha = hwChipAlpha,
+                hazeState = hazeState,
+                onReplay = onReplay,
+            )
 
             // Center Live Interactive Cinema Caption Viewport (142dp dark cinema frame with live placement!)
             BoxWithConstraints(
@@ -1035,81 +963,174 @@ private fun LiveCinemaCaptionStageCard(
                 )
             }
 
-            // Bottom Telemetry Row: Buffer Meter + Seek Readout
+            LiveCinemaBottomTelemetryRow(
+                animatedBufferProgress = animatedBufferProgress,
+                bufferSizeMb = bufferSizeMb,
+                seekInterval = seekInterval,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveCinemaTopTelemetryRow(
+    quality: String,
+    hwChipAlpha: Float,
+    hazeState: HazeState,
+    onReplay: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsMetadataChip(
+            text = if (quality == "Auto") "Auto (1080p)" else "$quality HD",
+            hazeState = hazeState
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .clip(ShapeS)
+                    .background(EuthopiarColors.SurfaceMid)
+                    .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeS)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = "Replay caption animation",
+                        onClick = onReplay
+                    )
+                    .padding(horizontal = Dimens.spacing8, vertical = Dimens.spacing4),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Buffer Readout
+                Icon(
+                    imageVector = Icons.Outlined.Refresh,
+                    contentDescription = null,
+                    tint = EuthopiarColors.TextWhite88,
+                    modifier = Modifier.size(Dimens.iconXS)
+                )
+                Text(
+                    text = "Replay",
+                    style = AppTypography.labelSmall.copy(
+                        fontWeight = FontWeight.Medium,
+                        color = EuthopiarColors.TextWhite82
+                    )
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { alpha = hwChipAlpha }
+                    .clip(ShapeS)
+                    .background(EuthopiarColors.SurfaceMid)
+                    .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeS)
+                    .padding(horizontal = Dimens.spacing8, vertical = Dimens.spacing4),
+                contentAlignment = Alignment.Center
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacing4)
                 ) {
-                    Text(
-                        text = "Buffer",
-                        style = AppGlassTypography.sectionLabel.copy(
-                            color = EuthopiarColors.TextWhite45
-                        )
+                    Icon(
+                        imageVector = Icons.Outlined.Memory,
+                        contentDescription = null,
+                        tint = EuthopiarColors.TextWhite96,
+                        modifier = Modifier.size(Dimens.iconXS)
                     )
-
-                    // 2dp Monochrome Progress Bar (GPU scaleX)
-                    Box(
-                        modifier = Modifier
-                            .width(Dimens.spacing56)
-                            .height(Dimens.spacing2)
-                            .clip(CircleShape)
-                            .background(EuthopiarColors.HairlineBorder)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    scaleX = animatedBufferProgress
-                                    transformOrigin = TransformOrigin(0f, 0.5f)
-                                }
-                                .clip(CircleShape)
-                                .background(EuthopiarColors.TextWhite88)
-                        )
-                    }
-
                     Text(
-                        text = "$bufferSizeMb MB",
+                        text = "HW Accel",
                         style = AppTypography.labelSmall.copy(
                             fontWeight = FontWeight.Medium,
-                            color = EuthopiarColors.TextWhite88
-                        ).tabularNumbers()
+                            color = EuthopiarColors.TextWhite82
+                        )
                     )
                 }
+            }
+        }
+    }
+}
 
-                // Seek Interval Chip
+@Composable
+private fun LiveCinemaBottomTelemetryRow(
+    animatedBufferProgress: Float,
+    bufferSizeMb: Int,
+    seekInterval: Int,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
+        ) {
+            Text(
+                text = "Buffer",
+                style = AppGlassTypography.sectionLabel.copy(
+                    color = EuthopiarColors.TextWhite45
+                )
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(Dimens.spacing56)
+                    .height(Dimens.spacing2)
+                    .clip(CircleShape)
+                    .background(EuthopiarColors.HairlineBorder)
+            ) {
                 Box(
                     modifier = Modifier
-                        .clip(ShapeS)
-                        .background(EuthopiarColors.SurfaceMid)
-                        .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeS)
-                        .padding(horizontal = Dimens.spacing8, vertical = Dimens.spacing4),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacing4)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Speed,
-                            contentDescription = null,
-                            tint = EuthopiarColors.TextWhite72,
-                            modifier = Modifier.size(Dimens.iconXS)
-                        )
-                        Text(
-                            text = "Seek ±${seekInterval}s",
-                            style = AppTypography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                color = EuthopiarColors.TextWhite82
-                            ).tabularNumbers()
-                        )
-                    }
-                }
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = animatedBufferProgress
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
+                        .clip(CircleShape)
+                        .background(EuthopiarColors.TextWhite88)
+                )
+            }
+
+            Text(
+                text = "$bufferSizeMb MB",
+                style = AppTypography.labelSmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = EuthopiarColors.TextWhite88
+                ).tabularNumbers()
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(ShapeS)
+                .background(EuthopiarColors.SurfaceMid)
+                .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeS)
+                .padding(horizontal = Dimens.spacing8, vertical = Dimens.spacing4),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spacing4)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Speed,
+                    contentDescription = null,
+                    tint = EuthopiarColors.TextWhite72,
+                    modifier = Modifier.size(Dimens.iconXS)
+                )
+                Text(
+                    text = "Seek ±${seekInterval}s",
+                    style = AppTypography.labelSmall.copy(
+                        fontWeight = FontWeight.Medium,
+                        color = EuthopiarColors.TextWhite82
+                    ).tabularNumbers()
+                )
             }
         }
     }

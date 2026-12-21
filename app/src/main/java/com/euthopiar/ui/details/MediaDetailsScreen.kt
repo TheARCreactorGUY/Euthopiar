@@ -860,44 +860,48 @@ fun MediaDetailsScreen(
                                 ) {
                                     if (isTv) {
                                         EpisodeShelfSection(
-                                            detail = detail,
-                                            selectedSeason = selectedSeason ?: 1,
-                                            seasonEpisodes = lazySeasonEpisodes,
-                                            targetEpisodeId = targetEpisodeForPlay?.id,
-                                            episodePlaybackMap = episodePlaybackMap,
-                                            episodeDownloadMap = episodeDownloadMap,
-                                            episodeLayoutStyle = episodeLayoutStyle,
-                                            selectedChunkIndex = safeChunkIndex,
-                                            chunkSize = chunkSize,
-                                            onSelectChunk = { selectedChunkIndex = it },
-                                            onToggleEpisodeLayout = {
-                                                val next = if (episodeLayoutStyle == EpisodeLayoutStyle.HORIZONTAL) {
-                                                    EpisodeLayoutStyle.VERTICAL
-                                                } else {
-                                                    EpisodeLayoutStyle.HORIZONTAL
-                                                }
-                                                coroutineScope.launch { prefsRepo.setEpisodeLayoutStyle(next) }
-                                            },
-                                            onSelectSeason = { showSeasonSheet = true },
-                                            onOpenBatchDownload = { showBatchDownloadSheet = true },
-                                            onPlayEpisode = { ep -> handlePlayRequest(detail, ep) },
-                                            onDownloadEpisode = { ep ->
-                                                episodeToDownload = ep
-                                                showDownloadSheet = true
-                                            },
-                                            onToggleWatched = { ep -> viewModel.toggleEpisodeWatched(detail, ep) },
-                                            onAddToPlaylistEpisode = { selectedEpisodeForPlaylist = it },
-                                            isTvConnected = isTvConnected,
-                                            connectedTvName = connectedTv?.name,
-                                            onPlayOnTvEpisode = { ep ->
-                                                openPlayOnTv(
-                                                    detail,
-                                                    ep,
-                                                    episodePlaybackMap[ep.seasonNumber to ep.episodeNumber],
-                                                    true
-                                                )
-                                            },
-                                            onShowMessage = { snackbarController.show(it) }
+                                            state = EpisodeShelfState(
+                                                detail = detail,
+                                                selectedSeason = selectedSeason ?: 1,
+                                                seasonEpisodes = lazySeasonEpisodes,
+                                                targetEpisodeId = targetEpisodeForPlay?.id,
+                                                episodePlaybackMap = episodePlaybackMap,
+                                                episodeDownloadMap = episodeDownloadMap,
+                                                episodeLayoutStyle = episodeLayoutStyle,
+                                                selectedChunkIndex = safeChunkIndex,
+                                                chunkSize = chunkSize,
+                                                isTvConnected = isTvConnected,
+                                                connectedTvName = connectedTv?.name
+                                            ),
+                                            callbacks = EpisodeShelfCallbacks(
+                                                onSelectChunk = { selectedChunkIndex = it },
+                                                onToggleEpisodeLayout = {
+                                                    val next = if (episodeLayoutStyle == EpisodeLayoutStyle.HORIZONTAL) {
+                                                        EpisodeLayoutStyle.VERTICAL
+                                                    } else {
+                                                        EpisodeLayoutStyle.HORIZONTAL
+                                                    }
+                                                    coroutineScope.launch { prefsRepo.setEpisodeLayoutStyle(next) }
+                                                },
+                                                onSelectSeason = { showSeasonSheet = true },
+                                                onOpenBatchDownload = { showBatchDownloadSheet = true },
+                                                onPlayEpisode = { ep -> handlePlayRequest(detail, ep) },
+                                                onDownloadEpisode = { ep ->
+                                                    episodeToDownload = ep
+                                                    showDownloadSheet = true
+                                                },
+                                                onToggleWatched = { ep -> viewModel.toggleEpisodeWatched(detail, ep) },
+                                                onAddToPlaylistEpisode = { selectedEpisodeForPlaylist = it },
+                                                onPlayOnTvEpisode = { ep ->
+                                                    openPlayOnTv(
+                                                        detail,
+                                                        ep,
+                                                        episodePlaybackMap[ep.seasonNumber to ep.episodeNumber],
+                                                        true
+                                                    )
+                                                },
+                                                onShowMessage = { snackbarController.show(it) }
+                                            )
                                         )
                                         Spacer(modifier = Modifier.height(Dimens.spacing20))
                                     }
@@ -1395,44 +1399,48 @@ fun MediaDetailsScreen(
                                                 .padding(top = Dimens.spacing8, bottom = Dimens.spacing20)
                                         ) {
                                             EpisodeShelfSection(
-                                                detail = detail,
-                                                selectedSeason = selectedSeason ?: 1,
-                                                seasonEpisodes = lazySeasonEpisodes,
-                                                targetEpisodeId = targetEpisodeForPlay?.id,
-                                                episodePlaybackMap = episodePlaybackMap,
-                                                episodeDownloadMap = episodeDownloadMap,
-                                                episodeLayoutStyle = episodeLayoutStyle,
-                                                selectedChunkIndex = safeChunkIndex,
-                                                chunkSize = chunkSize,
-                                                onSelectChunk = { selectedChunkIndex = it },
-                                                onToggleEpisodeLayout = {
-                                                    val next = if (episodeLayoutStyle == EpisodeLayoutStyle.HORIZONTAL) {
-                                                        EpisodeLayoutStyle.VERTICAL
-                                                    } else {
-                                                        EpisodeLayoutStyle.HORIZONTAL
-                                                    }
-                                                    coroutineScope.launch { prefsRepo.setEpisodeLayoutStyle(next) }
-                                                },
-                                                onSelectSeason = { showSeasonSheet = true },
-                                                onOpenBatchDownload = { showBatchDownloadSheet = true },
-                                                onPlayEpisode = { ep -> handlePlayRequest(detail, ep) },
-                                                onDownloadEpisode = { ep ->
-                                                    episodeToDownload = ep
-                                                    showDownloadSheet = true
-                                                },
-                                                onToggleWatched = { ep -> viewModel.toggleEpisodeWatched(detail, ep) },
-                                                onAddToPlaylistEpisode = { selectedEpisodeForPlaylist = it },
-                                                isTvConnected = isTvConnected,
-                                                connectedTvName = connectedTv?.name,
-                                                onPlayOnTvEpisode = { ep ->
-                                                    openPlayOnTv(
-                                                        detail,
-                                                        ep,
-                                                        episodePlaybackMap[ep.seasonNumber to ep.episodeNumber],
-                                                        true
-                                                    )
-                                                },
-                                                onShowMessage = { snackbarController.show(it) }
+                                                state = EpisodeShelfState(
+                                                    detail = detail,
+                                                    selectedSeason = selectedSeason ?: 1,
+                                                    seasonEpisodes = lazySeasonEpisodes,
+                                                    targetEpisodeId = targetEpisodeForPlay?.id,
+                                                    episodePlaybackMap = episodePlaybackMap,
+                                                    episodeDownloadMap = episodeDownloadMap,
+                                                    episodeLayoutStyle = episodeLayoutStyle,
+                                                    selectedChunkIndex = safeChunkIndex,
+                                                    chunkSize = chunkSize,
+                                                    isTvConnected = isTvConnected,
+                                                    connectedTvName = connectedTv?.name
+                                                ),
+                                                callbacks = EpisodeShelfCallbacks(
+                                                    onSelectChunk = { selectedChunkIndex = it },
+                                                    onToggleEpisodeLayout = {
+                                                        val next = if (episodeLayoutStyle == EpisodeLayoutStyle.HORIZONTAL) {
+                                                            EpisodeLayoutStyle.VERTICAL
+                                                        } else {
+                                                            EpisodeLayoutStyle.HORIZONTAL
+                                                        }
+                                                        coroutineScope.launch { prefsRepo.setEpisodeLayoutStyle(next) }
+                                                    },
+                                                    onSelectSeason = { showSeasonSheet = true },
+                                                    onOpenBatchDownload = { showBatchDownloadSheet = true },
+                                                    onPlayEpisode = { ep -> handlePlayRequest(detail, ep) },
+                                                    onDownloadEpisode = { ep ->
+                                                        episodeToDownload = ep
+                                                        showDownloadSheet = true
+                                                    },
+                                                    onToggleWatched = { ep -> viewModel.toggleEpisodeWatched(detail, ep) },
+                                                    onAddToPlaylistEpisode = { selectedEpisodeForPlaylist = it },
+                                                    onPlayOnTvEpisode = { ep ->
+                                                        openPlayOnTv(
+                                                            detail,
+                                                            ep,
+                                                            episodePlaybackMap[ep.seasonNumber to ep.episodeNumber],
+                                                            true
+                                                        )
+                                                    },
+                                                    onShowMessage = { snackbarController.show(it) }
+                                                )
                                             )
                                         }
                                     }
@@ -4291,103 +4299,19 @@ private fun EpisodeRowItem(
                     }
                 }
 
-                val epDownloadA11yLabel = when {
-                    isEpDownloaded -> stringResource(R.string.details_episode_downloaded_desc)
-                    isEpDownloading -> stringResource(R.string.details_episode_downloading_pct, (animatedEpProgress * 100).toInt())
-                    isEpPaused -> stringResource(R.string.details_episode_paused_pct, (animatedEpProgress * 100).toInt())
-                    isEpDownloadFailed -> stringResource(R.string.details_episode_retry_desc)
-                    else -> stringResource(R.string.details_episode_download_desc)
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(width = downloadTapWidth, height = 48.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClickLabel = epDownloadA11yLabel,
-                            onClick = handleEpDownloadClick
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .mediaDetailsGlassSurface(
-                                shape = RoundedCornerShape(11.dp),
-                                hazeState = hazeState,
-                                alphaFill = if (isEpDownloaded) 0.16f else 0.08f
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isEpDownloading) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (epDownloadProgress <= 0.001f) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 1.75.dp,
-                                        color = Color.White,
-                                        trackColor = Color.White.copy(alpha = 0.20f),
-                                        strokeCap = StrokeCap.Round
-                                    )
-                                } else {
-                                    CircularProgressIndicator(
-                                        progress = { animatedEpProgress.coerceAtLeast(0.04f) },
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 1.75.dp,
-                                        color = Color.White,
-                                        trackColor = Color.White.copy(alpha = 0.20f),
-                                        strokeCap = StrokeCap.Round
-                                    )
-                                }
-                                Icon(
-                                    imageVector = LucideIcons.Pause,
-                                    contentDescription = stringResource(R.string.library_action_pause),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(9.dp)
-                                )
-                            }
-                        } else if (isEpPaused) {
-                            Box(contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(
-                                    progress = { animatedEpProgress.coerceAtLeast(0.04f) },
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 1.75.dp,
-                                    color = Color.White.copy(alpha = 0.50f),
-                                    trackColor = Color.White.copy(alpha = 0.20f),
-                                    strokeCap = StrokeCap.Round
-                                )
-                                Icon(
-                                    imageVector = LucideIcons.Play,
-                                    contentDescription = stringResource(R.string.details_resume),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(10.dp)
-                                )
-                            }
-                        } else {
-                            AnimatedContent(
-                                targetState = epDownloadIcon,
-                                transitionSpec = {
-                                    if (reduceMotion) {
-                                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                                    } else {
-                                        (scaleIn(tween(160), initialScale = 0.94f) + fadeIn(tween(160)))
-                                            .togetherWith(scaleOut(tween(140), targetScale = 0.94f) + fadeOut(tween(140)))
-                                    }
-                                },
-                                label = "epDownloadIconAnim"
-                            ) { targetIcon ->
-                                Icon(
-                                    imageVector = targetIcon,
-                                    contentDescription = null,
-                                    tint = Color.White.copy(alpha = if (isEpDownloaded) 1f else 0.90f),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                EpisodeRowDownloadActionTile(
+                    epDownloadProgress = epDownloadProgress,
+                    animatedEpProgress = animatedEpProgress,
+                    isEpDownloading = isEpDownloading,
+                    isEpPaused = isEpPaused,
+                    isEpDownloaded = isEpDownloaded,
+                    isEpDownloadFailed = isEpDownloadFailed,
+                    epDownloadIcon = epDownloadIcon,
+                    downloadTapWidth = downloadTapWidth,
+                    hazeState = hazeState,
+                    reduceMotion = reduceMotion,
+                    onClick = handleEpDownloadClick,
+                )
 
                 // Overflow menu icon as a small outline three-dot button with accessible tap area
                 var overflowBounds by remember { mutableStateOf<Rect?>(null) }
@@ -4565,6 +4489,119 @@ private fun EpisodeRowItem(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeRowDownloadActionTile(
+    epDownloadProgress: Float,
+    animatedEpProgress: Float,
+    isEpDownloading: Boolean,
+    isEpPaused: Boolean,
+    isEpDownloaded: Boolean,
+    isEpDownloadFailed: Boolean,
+    epDownloadIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    downloadTapWidth: androidx.compose.ui.unit.Dp,
+    hazeState: HazeState?,
+    reduceMotion: Boolean,
+    onClick: () -> Unit,
+) {
+    val epDownloadA11yLabel = when {
+        isEpDownloaded -> stringResource(R.string.details_episode_downloaded_desc)
+        isEpDownloading -> stringResource(R.string.details_episode_downloading_pct, (animatedEpProgress * 100).toInt())
+        isEpPaused -> stringResource(R.string.details_episode_paused_pct, (animatedEpProgress * 100).toInt())
+        isEpDownloadFailed -> stringResource(R.string.details_episode_retry_desc)
+        else -> stringResource(R.string.details_episode_download_desc)
+    }
+
+    Box(
+        modifier = Modifier
+            .size(width = downloadTapWidth, height = 48.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClickLabel = epDownloadA11yLabel,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .mediaDetailsGlassSurface(
+                    shape = RoundedCornerShape(11.dp),
+                    hazeState = hazeState,
+                    alphaFill = if (isEpDownloaded) 0.16f else 0.08f
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isEpDownloading) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (epDownloadProgress <= 0.001f) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 1.75.dp,
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.20f),
+                            strokeCap = StrokeCap.Round
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            progress = { animatedEpProgress.coerceAtLeast(0.04f) },
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 1.75.dp,
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.20f),
+                            strokeCap = StrokeCap.Round
+                        )
+                    }
+                    Icon(
+                        imageVector = LucideIcons.Pause,
+                        contentDescription = stringResource(R.string.library_action_pause),
+                        tint = Color.White,
+                        modifier = Modifier.size(9.dp)
+                    )
+                }
+            } else if (isEpPaused) {
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        progress = { animatedEpProgress.coerceAtLeast(0.04f) },
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 1.75.dp,
+                        color = Color.White.copy(alpha = 0.50f),
+                        trackColor = Color.White.copy(alpha = 0.20f),
+                        strokeCap = StrokeCap.Round
+                    )
+                    Icon(
+                        imageVector = LucideIcons.Play,
+                        contentDescription = stringResource(R.string.details_resume),
+                        tint = Color.White,
+                        modifier = Modifier.size(10.dp)
+                    )
+                }
+            } else {
+                AnimatedContent(
+                    targetState = epDownloadIcon,
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        } else {
+                            (scaleIn(tween(160), initialScale = 0.94f) + fadeIn(tween(160)))
+                                .togetherWith(scaleOut(tween(140), targetScale = 0.94f) + fadeOut(tween(140)))
+                        }
+                    },
+                    label = "epDownloadIconAnim"
+                ) { targetIcon ->
+                    Icon(
+                        imageVector = targetIcon,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = if (isEpDownloaded) 1f else 0.90f),
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }

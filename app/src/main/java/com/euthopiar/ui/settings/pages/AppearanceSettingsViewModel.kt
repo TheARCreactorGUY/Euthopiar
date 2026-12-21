@@ -206,7 +206,7 @@ class AppearanceSettingsViewModel(application: Application) : AndroidViewModel(a
         setLongPressStyle(LongPressSheetStyle.GLASS_MENU)
         setUiBlurEnabled(true)
         setGlassStyle(GlassStyle.LIQUID)
-        setMediaDetailsLayoutStyle(MediaDetailsLayoutStyle.CLASSIC)
+        setMediaDetailsLayoutStyle(MediaDetailsLayoutStyle.MONOGRAPH)
         setEpisodeLayoutStyle(EpisodeLayoutStyle.HORIZONTAL)
         setReduceMotion(false)
         setHapticFeedbackEnabled(true)

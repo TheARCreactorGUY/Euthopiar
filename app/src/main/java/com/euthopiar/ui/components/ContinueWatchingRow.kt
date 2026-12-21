@@ -140,9 +140,13 @@ fun ContinueWatchingRow(
             .padding(bottom = bottomPadding)
     ) {
         SectionHeader(
-            title = "Continue Watching",
+            title = stringResource(R.string.home_continue_watching),
             style = sectionLabelStyle,
-            actionLabel = if (hasClearAction) "Clear" else "See all",
+            actionLabel = if (hasClearAction) {
+                stringResource(R.string.action_clear)
+            } else {
+                stringResource(R.string.action_see_all)
+            },
             onSeeAll = if (hasClearAction) { { showClearAllDialog = true } } else null,
             modifier = if (isClearingAll || headerAlpha < 0.999f) {
                 Modifier.graphicsLayer { alpha = headerAlpha }
@@ -186,16 +190,22 @@ fun ContinueWatchingRow(
 
     itemToDelete?.let { item ->
         val metadata = if (item.seasonNumber != null && item.episodeNumber != null) {
-            "Season ${item.seasonNumber}, Episode ${item.episodeNumber}"
+            stringResource(R.string.home_cw_season_episode_full, item.seasonNumber, item.episodeNumber)
         } else {
-            item.mediaType?.replaceFirstChar { it.uppercase() } ?: "Movie"
+            val rawType = item.mediaType?.lowercase()
+            when {
+                rawType == null || rawType.contains("movie") -> stringResource(R.string.media_type_movie)
+                rawType.contains("anime") -> stringResource(R.string.media_type_anime)
+                rawType.contains("tv") || rawType.contains("series") -> stringResource(R.string.media_type_series)
+                else -> item.mediaType.replaceFirstChar { it.uppercase() }
+            }
         }
         EuthopiarGlassDialog(
             onDismissRequest = { itemToDelete = null },
-            title = "Remove from Continue Watching?",
-            message = "This removes ${item.title} from your continue watching list.",
-            confirmText = "Remove",
-            dismissText = "Cancel",
+            title = stringResource(R.string.home_cw_remove_title),
+            message = stringResource(R.string.home_cw_remove_message, item.title),
+            confirmText = stringResource(R.string.action_remove),
+            dismissText = stringResource(R.string.action_cancel),
             icon = LucideIcons.EyeOff,
             isDestructive = true,
             itemPreview = {
@@ -217,10 +227,10 @@ fun ContinueWatchingRow(
     if (showClearAllDialog) {
         EuthopiarGlassDialog(
             onDismissRequest = { showClearAllDialog = false },
-            title = "Clear Continue Watching?",
-            message = "This will remove all items from your continue watching list.",
-            confirmText = "Clear All",
-            dismissText = "Cancel",
+            title = stringResource(R.string.home_cw_clear_title),
+            message = stringResource(R.string.home_cw_clear_message),
+            confirmText = stringResource(R.string.action_clear_all),
+            dismissText = stringResource(R.string.action_cancel),
             icon = LucideIcons.EyeOff,
             isDestructive = true,
             onConfirm = {
@@ -253,7 +263,8 @@ fun ContinueWatchingCard(
     val density = LocalDensity.current
     val isLowEnd = remember(context) { context.isLowEndHardware() }
     val recedeFrame = rememberQuietRecedeFrame(visualState = visualState)
-    val cardWidth = CardDimensions.horizontalWidth(scaleMode)
+    val windowDimensions = rememberWindowDimensions()
+    val cardWidth = CardDimensions.horizontalWidth(scaleMode, windowDimensions.widthDp)
 
     val progress = if (item.durationMs > 0) {
         (item.currentPositionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -280,8 +291,8 @@ fun ContinueWatchingCard(
 
     val episodeLabel = when {
         item.seasonNumber != null && item.episodeNumber != null -> "S${item.seasonNumber} · E${item.episodeNumber}"
-        item.seasonNumber != null -> "Season ${item.seasonNumber}"
-        item.episodeNumber != null -> "EP ${item.episodeNumber}"
+        item.seasonNumber != null -> stringResource(R.string.details_season_number, item.seasonNumber)
+        item.episodeNumber != null -> stringResource(R.string.home_cw_episode_short, item.episodeNumber)
         else -> null
     }
 
@@ -291,7 +302,11 @@ fun ContinueWatchingCard(
         if (totalMinutesLeft >= 60) {
             val hrs = totalMinutesLeft / 60
             val mins = totalMinutesLeft % 60
-            if (mins == 0) "${hrs}h" else "${hrs}h ${mins}m"
+            if (mins == 0) {
+                stringResource(R.string.home_cw_hours_left, hrs)
+            } else {
+                stringResource(R.string.home_cw_hours_minutes_left, hrs, mins)
+            }
         } else {
             stringResource(R.string.hero_minutes_left, totalMinutesLeft)
         }

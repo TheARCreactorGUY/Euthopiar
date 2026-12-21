@@ -6,11 +6,16 @@ import com.euthopiar.core.model.MediaDetail
 import com.euthopiar.core.model.MediaItem
 import com.euthopiar.core.model.MediaTrailer
 import com.euthopiar.core.model.MediaType
+import com.euthopiar.core.network.DohDns
+import java.io.File
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -25,6 +30,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 @Immutable
+@Serializable
 data class PersonProfile(
     val id: String,
     val name: String,
@@ -38,12 +44,14 @@ data class PersonProfile(
 )
 
 @Immutable
+@Serializable
 data class SeasonExtras(
     val seasonPosterUrl: String?,
     val episodeRatings: Map<Int, String>
 )
 
 @Immutable
+@Serializable
 data class BrandBadgeItem(
     val id: Int,
     val name: String,
@@ -51,6 +59,7 @@ data class BrandBadgeItem(
 )
 
 @Immutable
+@Serializable
 data class MediaProviderBranding(
     val studios: List<BrandBadgeItem> = emptyList(),
     val networks: List<BrandBadgeItem> = emptyList(),
@@ -71,14 +80,196 @@ object TmdbMediaExtrasClient {
     private const val MAX_SEASON_CACHE = 64
     private const val MAX_BRANDING_CACHE = 64
     private const val MAX_TITLE_CACHE = 200
-    private val json = Json { ignoreUnknownKeys = true }
+    private const val BRANDING_DISK_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+    private const val SEASON_DISK_TTL_MS = 3L * 24L * 60L * 60L * 1000L
+    private const val PERSON_DISK_TTL_MS = 14L * 24L * 60L * 60L * 1000L
+    private const val MAX_DISK_FILES_PER_DIR = 220
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    private val defaultHttpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+    @Serializable
+    private data class DiskBrandingSnapshot(val savedAtMs: Long, val value: MediaProviderBranding)
+
+    @Serializable
+    private data class DiskSeasonExtrasSnapshot(val savedAtMs: Long, val value: SeasonExtras)
+
+    @Serializable
+    private data class DiskPersonSnapshot(val savedAtMs: Long, val value: PersonProfile)
+
+    @Serializable
+    private data class DiskStringMapSnapshot(val savedAtMs: Long, val entries: Map<String, String>)
+
+    @Volatile
+    private var diskCacheDir: File? = null
+
+    private val personNameToIdCache = ConcurrentHashMap<String, String>()
+    private val personNameWriteLock = Any()
+    private val inFlightRequests = ConcurrentHashMap<String, CompletableDeferred<Any?>>()
+
+    private val defaultHttpClient: OkHttpClient
+        get() = DohDns.metadataClient.newBuilder()
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .followRedirects(true)
             .build()
+
+    fun initDiskCache(cacheRootDir: File) {
+        runCatching {
+            val dir = File(File(cacheRootDir, TmdbBridge.DISK_CACHE_DIR_NAME), "extras")
+            if (!dir.exists()) dir.mkdirs()
+            val nameMapFile = File(dir, "person_name_map.json")
+            if (nameMapFile.exists()) {
+                runCatching {
+                    val snap = json.decodeFromString(DiskStringMapSnapshot.serializer(), nameMapFile.readText())
+                    if (System.currentTimeMillis() - snap.savedAtMs < PERSON_DISK_TTL_MS) {
+                        personNameToIdCache.putAll(snap.entries)
+                    }
+                }
+            }
+            diskCacheDir = dir
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T> coalesceInFlight(key: String, block: suspend () -> T): T {
+        inFlightRequests[key]?.let { return it.await() as T }
+        val created = CompletableDeferred<Any?>()
+        val prior = inFlightRequests.putIfAbsent(key, created)
+        if (prior != null) return prior.await() as T
+        return try {
+            val res = block()
+            created.complete(res)
+            res
+        } catch (t: Throwable) {
+            created.completeExceptionally(t)
+            throw t
+        } finally {
+            inFlightRequests.remove(key, created)
+        }
+    }
+
+    private fun sanitizeFileToken(raw: String): String =
+        raw.replace(Regex("[^A-Za-z0-9._-]"), "_")
+
+    private fun writeFileAtomically(dir: File, name: String, content: String) {
+        if (!dir.exists()) dir.mkdirs()
+        val target = File(dir, name)
+        val tmp = File(dir, "$name.tmp")
+        try {
+            tmp.writeText(content)
+            if (!tmp.renameTo(target)) target.writeText(content)
+        } finally {
+            runCatching { if (tmp.exists()) tmp.delete() }
+        }
+    }
+
+    private fun pruneDirIfNeeded(dir: File) {
+        runCatching {
+            val files = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") } ?: return
+            if (files.size <= MAX_DISK_FILES_PER_DIR) return
+            files.sortedBy { it.lastModified() }
+                .take((files.size - MAX_DISK_FILES_PER_DIR + 24).coerceAtMost(files.size))
+                .forEach { runCatching { it.delete() } }
+        }
+    }
+
+    private fun persistPersonNameMap() {
+        val dir = diskCacheDir ?: return
+        runCatching {
+            synchronized(personNameWriteLock) {
+                val snap = DiskStringMapSnapshot(
+                    savedAtMs = System.currentTimeMillis(),
+                    entries = HashMap(personNameToIdCache)
+                )
+                writeFileAtomically(dir, "person_name_map.json", json.encodeToString(DiskStringMapSnapshot.serializer(), snap))
+            }
+        }
+    }
+
+    private fun readDiskBranding(key: String): MediaProviderBranding? {
+        val dir = diskCacheDir ?: return null
+        return runCatching {
+            val file = File(File(dir, "branding"), "${sanitizeFileToken(key)}.json")
+            if (!file.exists()) return null
+            val snap = json.decodeFromString(DiskBrandingSnapshot.serializer(), file.readText())
+            if (System.currentTimeMillis() - snap.savedAtMs < BRANDING_DISK_TTL_MS) snap.value else null
+        }.getOrNull()
+    }
+
+    private fun writeDiskBranding(key: String, value: MediaProviderBranding) {
+        val dir = diskCacheDir ?: return
+        runCatching {
+            val sub = File(dir, "branding")
+            val snap = DiskBrandingSnapshot(System.currentTimeMillis(), value)
+            writeFileAtomically(sub, "${sanitizeFileToken(key)}.json", json.encodeToString(DiskBrandingSnapshot.serializer(), snap))
+            pruneDirIfNeeded(sub)
+        }
+    }
+
+    private fun readDiskSeasonExtras(key: String): SeasonExtras? {
+        val dir = diskCacheDir ?: return null
+        return runCatching {
+            val file = File(File(dir, "seasons"), "${sanitizeFileToken(key)}.json")
+            if (!file.exists()) return null
+            val snap = json.decodeFromString(DiskSeasonExtrasSnapshot.serializer(), file.readText())
+            if (System.currentTimeMillis() - snap.savedAtMs < SEASON_DISK_TTL_MS) snap.value else null
+        }.getOrNull()
+    }
+
+    private fun writeDiskSeasonExtras(key: String, value: SeasonExtras) {
+        val dir = diskCacheDir ?: return
+        runCatching {
+            val sub = File(dir, "seasons")
+            val snap = DiskSeasonExtrasSnapshot(System.currentTimeMillis(), value)
+            writeFileAtomically(sub, "${sanitizeFileToken(key)}.json", json.encodeToString(DiskSeasonExtrasSnapshot.serializer(), snap))
+            pruneDirIfNeeded(sub)
+        }
+    }
+
+    private fun readDiskPerson(personId: String): PersonProfile? {
+        val dir = diskCacheDir ?: return null
+        return runCatching {
+            val file = File(File(dir, "persons"), "${sanitizeFileToken(personId)}.json")
+            if (!file.exists()) return null
+            val snap = json.decodeFromString(DiskPersonSnapshot.serializer(), file.readText())
+            if (System.currentTimeMillis() - snap.savedAtMs < PERSON_DISK_TTL_MS) snap.value else null
+        }.getOrNull()
+    }
+
+    private fun writeDiskPerson(personId: String, value: PersonProfile) {
+        val dir = diskCacheDir ?: return
+        runCatching {
+            val sub = File(dir, "persons")
+            val snap = DiskPersonSnapshot(System.currentTimeMillis(), value)
+            writeFileAtomically(sub, "${sanitizeFileToken(personId)}.json", json.encodeToString(DiskPersonSnapshot.serializer(), snap))
+            pruneDirIfNeeded(sub)
+        }
+    }
+
+    /**
+     * Zero-network lookup checking both in-memory and 7-day disk caches for studio/OTT branding.
+     */
+    suspend fun loadCachedMediaBranding(
+        mediaId: String,
+        imdbId: String?,
+        type: MediaType,
+        region: String = defaultWatchRegion()
+    ): MediaProviderBranding? = withContext(Dispatchers.IO) {
+        if (type == MediaType.LIVE_TV) return@withContext null
+        val isTv = type == MediaType.TV_SERIES || type == MediaType.ANIME
+        val kind = if (isTv) "tv" else "movie"
+        val normRegion = region.trim().uppercase(Locale.US).takeIf { it.length == 2 } ?: "US"
+        val tmdbId = resolveCachedTmdbIdOnly(mediaId, imdbId, isTv) ?: return@withContext null
+        val cacheKey = "$kind:$tmdbId:$normRegion"
+        synchronized(brandingCacheLock) {
+            brandingCache[cacheKey]?.let { return@withContext it }
+        }
+        val diskHit = readDiskBranding(cacheKey)
+        if (diskHit != null) {
+            synchronized(brandingCacheLock) {
+                brandingCache[cacheKey] = diskHit
+            }
+        }
+        diskHit
     }
 
     private val personCacheLock = Any()
@@ -147,38 +338,79 @@ object TmdbMediaExtrasClient {
         if (cleanId.isBlank() && cleanName.isBlank()) return@withContext null
 
         val isNumericId = cleanId.isNotEmpty() && cleanId.all { it.isDigit() }
-        val cacheKey = if (isNumericId) "id:$cleanId" else "name:${cleanName.lowercase(Locale.US)}"
+        val lowerName = cleanName.lowercase(Locale.US)
+        val cacheKey = if (isNumericId) "id:$cleanId" else "name:$lowerName"
         synchronized(personCacheLock) {
             personCache[cacheKey]?.let { return@withContext it }
         }
 
-        val apiKey = TmdbBridge.DEFAULT_API_KEY
-        val resolvedId = if (isNumericId) {
-            cleanId
-        } else {
-            searchPersonId(cleanName, apiKey, client) ?: return@withContext null
+        val knownNumericId = when {
+            isNumericId -> cleanId
+            lowerName.isNotBlank() -> personNameToIdCache[lowerName]
+            else -> null
         }
-
-        val numericCacheKey = "id:$resolvedId"
-        synchronized(personCacheLock) {
-            personCache[numericCacheKey]?.let { hit ->
-                personCache[cacheKey] = hit
-                return@withContext hit
+        if (!knownNumericId.isNullOrBlank()) {
+            val numericCacheKey = "id:$knownNumericId"
+            synchronized(personCacheLock) {
+                personCache[numericCacheKey]?.let { hit ->
+                    personCache[cacheKey] = hit
+                    return@withContext hit
+                }
+            }
+            readDiskPerson(knownNumericId)?.let { diskHit ->
+                synchronized(personCacheLock) {
+                    personCache[numericCacheKey] = diskHit
+                    personCache[cacheKey] = diskHit
+                }
+                return@withContext diskHit
             }
         }
 
-        val url = appendApiKey(
-            "${TmdbBridge.BASE_URL}/person/$resolvedId?append_to_response=combined_credits&language=en-US",
-            apiKey
-        )
-        val body = executeGet(url, client) ?: return@withContext null
-        val profile = parsePersonProfile(body, castMember) ?: return@withContext null
+        coalesceInFlight("person:$cacheKey") {
+            synchronized(personCacheLock) {
+                personCache[cacheKey]?.let { return@coalesceInFlight it }
+            }
+            if (TmdbBridge.isQuotaLimited()) return@coalesceInFlight null
 
-        synchronized(personCacheLock) {
-            personCache[numericCacheKey] = profile
-            personCache[cacheKey] = profile
+            val apiKey = TmdbBridge.DEFAULT_API_KEY
+            val resolvedId = knownNumericId
+                ?: searchPersonId(cleanName, apiKey, client)?.also { foundId ->
+                    if (lowerName.isNotBlank()) {
+                        personNameToIdCache[lowerName] = foundId
+                        persistPersonNameMap()
+                    }
+                }
+                ?: return@coalesceInFlight null
+
+            val numericCacheKey = "id:$resolvedId"
+            synchronized(personCacheLock) {
+                personCache[numericCacheKey]?.let { hit ->
+                    personCache[cacheKey] = hit
+                    return@coalesceInFlight hit
+                }
+            }
+            readDiskPerson(resolvedId)?.let { diskHit ->
+                synchronized(personCacheLock) {
+                    personCache[numericCacheKey] = diskHit
+                    personCache[cacheKey] = diskHit
+                }
+                return@coalesceInFlight diskHit
+            }
+
+            val url = appendApiKey(
+                "${TmdbBridge.BASE_URL}/person/$resolvedId?append_to_response=combined_credits&language=en-US",
+                apiKey
+            )
+            val body = executeGet(url, client) ?: return@coalesceInFlight null
+            val profile = parsePersonProfile(body, castMember) ?: return@coalesceInFlight null
+
+            synchronized(personCacheLock) {
+                personCache[numericCacheKey] = profile
+                personCache[cacheKey] = profile
+            }
+            writeDiskPerson(resolvedId, profile)
+            profile
         }
-        profile
     }
 
     suspend fun fetchSeasonExtras(
@@ -188,26 +420,50 @@ object TmdbMediaExtrasClient {
         client: OkHttpClient = defaultHttpClient
     ): SeasonExtras? = withContext(Dispatchers.IO) {
         if (seasonNumber <= 0) return@withContext null
+        val cachedTmdb = resolveCachedTmdbIdOnly(mediaId, imdbId, isTv = true)
+        if (cachedTmdb != null) {
+            val cacheKey = "$cachedTmdb:$seasonNumber"
+            synchronized(seasonCacheLock) {
+                seasonCache[cacheKey]?.let { return@withContext it }
+            }
+            readDiskSeasonExtras(cacheKey)?.let { diskHit ->
+                synchronized(seasonCacheLock) { seasonCache[cacheKey] = diskHit }
+                return@withContext diskHit
+            }
+        }
+        if (TmdbBridge.isQuotaLimited()) return@withContext null
+
         val apiKey = TmdbBridge.DEFAULT_API_KEY
-        val tmdbId = resolveTmdbId(mediaId, imdbId, isTv = true, apiKey = apiKey, client = client)
+        val tmdbId = cachedTmdb ?: resolveTmdbId(mediaId, imdbId, isTv = true, apiKey = apiKey, client = client)
             ?: return@withContext null
 
         val cacheKey = "$tmdbId:$seasonNumber"
         synchronized(seasonCacheLock) {
             seasonCache[cacheKey]?.let { return@withContext it }
         }
-
-        val url = appendApiKey(
-            "${TmdbBridge.BASE_URL}/tv/$tmdbId/season/$seasonNumber?language=en-US",
-            apiKey
-        )
-        val body = executeGet(url, client) ?: return@withContext null
-        val extras = parseSeasonExtras(body) ?: return@withContext null
-
-        synchronized(seasonCacheLock) {
-            seasonCache[cacheKey] = extras
+        readDiskSeasonExtras(cacheKey)?.let { diskHit ->
+            synchronized(seasonCacheLock) { seasonCache[cacheKey] = diskHit }
+            return@withContext diskHit
         }
-        extras
+
+        coalesceInFlight("season:$cacheKey") {
+            synchronized(seasonCacheLock) {
+                seasonCache[cacheKey]?.let { return@coalesceInFlight it }
+            }
+            // Canonical season URL aligned with TmdbBridge.fetchTmdbSeasons so OkHttp disk cache shares entries.
+            val url = appendApiKey(
+                "${TmdbBridge.BASE_URL}/tv/$tmdbId/season/$seasonNumber",
+                apiKey
+            )
+            val body = executeGet(url, client) ?: return@coalesceInFlight null
+            val extras = parseSeasonExtras(body) ?: return@coalesceInFlight null
+
+            synchronized(seasonCacheLock) {
+                seasonCache[cacheKey] = extras
+            }
+            writeDiskSeasonExtras(cacheKey, extras)
+            extras
+        }
     }
 
     suspend fun fetchMediaBranding(
@@ -221,31 +477,72 @@ object TmdbMediaExtrasClient {
         val isTv = type == MediaType.TV_SERIES || type == MediaType.ANIME
         val kind = if (isTv) "tv" else "movie"
         val normRegion = region.trim().uppercase(Locale.US).takeIf { it.length == 2 } ?: "US"
+
+        val cachedTmdb = resolveCachedTmdbIdOnly(mediaId, imdbId, isTv)
+        if (cachedTmdb != null) {
+            val cacheKey = "$kind:$cachedTmdb:$normRegion"
+            synchronized(brandingCacheLock) {
+                brandingCache[cacheKey]?.let { return@withContext it }
+            }
+            readDiskBranding(cacheKey)?.let { diskHit ->
+                synchronized(brandingCacheLock) { brandingCache[cacheKey] = diskHit }
+                return@withContext diskHit
+            }
+        }
+        if (TmdbBridge.isQuotaLimited()) return@withContext null
+
         val apiKey = TmdbBridge.DEFAULT_API_KEY
-        val tmdbId = resolveTmdbId(mediaId, imdbId, isTv = isTv, apiKey = apiKey, client = client)
+        val tmdbId = cachedTmdb ?: resolveTmdbId(mediaId, imdbId, isTv = isTv, apiKey = apiKey, client = client)
             ?: return@withContext null
 
         val cacheKey = "$kind:$tmdbId:$normRegion"
         synchronized(brandingCacheLock) {
             brandingCache[cacheKey]?.let { return@withContext it }
         }
-
-        val url = appendApiKey(
-            "${TmdbBridge.BASE_URL}/$kind/$tmdbId?append_to_response=watch/providers&language=en-US",
-            apiKey
-        )
-        val body = executeGet(url, client) ?: return@withContext null
-        val branding = parseMediaBranding(body, isTv = isTv, preferredRegion = normRegion)
-            ?: return@withContext null
-
-        synchronized(brandingCacheLock) {
-            brandingCache[cacheKey] = branding
+        readDiskBranding(cacheKey)?.let { diskHit ->
+            synchronized(brandingCacheLock) { brandingCache[cacheKey] = diskHit }
+            return@withContext diskHit
         }
-        branding
+
+        coalesceInFlight("branding:$cacheKey") {
+            synchronized(brandingCacheLock) {
+                brandingCache[cacheKey]?.let { return@coalesceInFlight it }
+            }
+            val url = appendApiKey(
+                "${TmdbBridge.BASE_URL}/$kind/$tmdbId?append_to_response=watch/providers&language=en-US",
+                apiKey
+            )
+            val body = executeGet(url, client) ?: return@coalesceInFlight null
+            val branding = parseMediaBranding(body, isTv = isTv, preferredRegion = normRegion)
+                ?: return@coalesceInFlight null
+
+            synchronized(brandingCacheLock) {
+                brandingCache[cacheKey] = branding
+            }
+            writeDiskBranding(cacheKey, branding)
+            branding
+        }
     }
 
     private fun defaultWatchRegion(): String =
         Locale.getDefault().country.uppercase(Locale.US).takeIf { it.length == 2 } ?: "US"
+
+    private fun resolveCachedTmdbIdOnly(
+        mediaId: String,
+        imdbId: String?,
+        isTv: Boolean
+    ): String? {
+        val cleanMediaId = mediaId.trim().removePrefix("tmdb:").removePrefix("tmdb/").substringBefore(':').substringBefore('/')
+        if (cleanMediaId.isNotEmpty() && cleanMediaId.all { it.isDigit() }) return cleanMediaId
+        val cleanImdbId = imdbId?.trim()?.takeIf { it.startsWith("tt", ignoreCase = true) }
+            ?: cleanMediaId.takeIf { it.startsWith("tt", ignoreCase = true) }
+            ?: return null
+        val kind = if (isTv) "tv" else "movie"
+        return imdbToTmdbCache["$kind:$cleanImdbId"]
+            ?: TmdbBridge.getCachedTmdbIdByImdb(cleanImdbId)?.also {
+                imdbToTmdbCache["$kind:$cleanImdbId"] = it
+            }
+    }
 
     private fun resolveTmdbId(
         mediaId: String,
@@ -254,19 +551,16 @@ object TmdbMediaExtrasClient {
         apiKey: String,
         client: OkHttpClient
     ): String? {
+        resolveCachedTmdbIdOnly(mediaId, imdbId, isTv)?.let { return it }
         val cleanMediaId = mediaId.trim().removePrefix("tmdb:").removePrefix("tmdb/").substringBefore(':').substringBefore('/')
         val cleanImdbId = imdbId?.trim()?.takeIf { it.startsWith("tt", ignoreCase = true) }
             ?: cleanMediaId.takeIf { it.startsWith("tt", ignoreCase = true) }
-        return when {
-            cleanMediaId.isNotEmpty() && cleanMediaId.all { it.isDigit() } -> cleanMediaId
-            cleanImdbId != null -> {
-                val kind = if (isTv) "tv" else "movie"
-                val key = "$kind:$cleanImdbId"
-                imdbToTmdbCache[key] ?: findTmdbIdByImdb(cleanImdbId, isTv, apiKey, client)?.also {
-                    imdbToTmdbCache[key] = it
-                }
-            }
-            else -> null
+            ?: return null
+        val kind = if (isTv) "tv" else "movie"
+        val key = "$kind:$cleanImdbId"
+        return findTmdbIdByImdb(cleanImdbId, isTv, apiKey, client)?.also {
+            imdbToTmdbCache[key] = it
+            TmdbBridge.recordIdMapping(it, cleanImdbId, isTv)
         }
     }
 
@@ -558,7 +852,13 @@ object TmdbMediaExtrasClient {
             .header("User-Agent", TmdbBridge.DEFAULT_USER_AGENT)
             .build()
         client.newCall(req).execute().use { resp ->
-            if (resp.isSuccessful) resp.body?.string()?.takeIf { it.isNotBlank() } else null
+            val body = resp.body?.string().orEmpty()
+            if (resp.isSuccessful) {
+                body.takeIf { it.isNotBlank() }
+            } else {
+                TmdbBridge.inspectResponseForQuotaLimit(url, resp.code, body)
+                null
+            }
         }
     }.getOrNull()
 

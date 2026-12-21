@@ -132,6 +132,15 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         icon = Icons.Outlined.Public
     ),
     SettingsSearchEntry(
+        id = "typography_fonts",
+        title = "Typography & Fonts",
+        description = "Switch between Cinema Mix, Inter Classic, JetBrains, Serif, or import .ttf/.otf files",
+        category = SettingsCategory.General,
+        page = SettingsPage.Appearance,
+        keywords = listOf("font", "typography", "typeface", "inter", "jetbrains", "oswald", "serif", "custom", "ttf", "otf", "text size", "scale", "normalize"),
+        icon = Icons.Outlined.TextFields
+    ),
+    SettingsSearchEntry(
         id = "section_header_style",
         title = "Section Header Style",
         description = "Switch catalog section ornamentation (Accent bar, Eyebrow, Rule line)",
@@ -386,29 +395,65 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(
         id = "creator_gifts",
         title = "Creator Gift Box",
-        description = "Unwrap creator gifts, redeem gift codes, supporter perks, custom avatars and pixel art scenes",
+        description = "Unwrap creator gifts, redeem gift codes, supporter perks & Premium Cosmetics",
         category = SettingsCategory.Ecosystem,
         page = SettingsPage.Gifts,
-        keywords = listOf("gift", "gifts", "code", "redeem", "avatar", "pixel", "supporter", "coffee", "bmac", "razorpay", "upi"),
+        keywords = listOf("gift", "gifts", "code", "redeem", "cosmetics", "supporter", "coffee", "bmac", "kofi", "github"),
         icon = Icons.Outlined.CardGiftcard
     ),
     SettingsSearchEntry(
         id = "bmac_supporters_wall",
         title = "Supporters Wall",
-        description = "View Buy Me a Coffee and Razorpay members and donators supporting Euthopiar",
+        description = "View Members and supporters helping keep Euthopiar free and ad-free",
         category = SettingsCategory.Ecosystem,
         page = SettingsPage.Supporters,
-        keywords = listOf("members", "donators", "supporters", "wall", "bmac", "buy me a coffee", "razorpay", "upi"),
+        keywords = listOf("members", "donators", "supporters", "wall", "bmac", "buy me a coffee", "kofi", "github"),
         icon = Icons.Outlined.Coffee
     ),
     SettingsSearchEntry(
         id = "support_euthopiar",
         title = "Support Euthopiar",
-        description = "Support via Buy Me a Coffee or Razorpay and help keep the application free",
+        description = "Support via Ko-fi, Buy Me a Coffee, or GitHub Sponsors to keep Euthopiar free",
         category = SettingsCategory.About,
         page = SettingsPage.About,
-        keywords = listOf("donate", "coffee", "support", "sponsor", "contribution", "tip", "razorpay", "upi"),
+        keywords = listOf("donate", "coffee", "support", "sponsor", "contribution", "tip", "kofi", "github"),
         icon = Icons.Outlined.Coffee
+    ),
+    SettingsSearchEntry(
+        id = "help_bug_report",
+        title = "Report a Bug",
+        description = "Send a bug report with auto-attached device, OS, version & plugin diagnostics",
+        category = SettingsCategory.About,
+        page = SettingsPage.HelpFeedback,
+        keywords = listOf("bug", "issue", "crash", "broken", "error", "report", "problem", "fix"),
+        icon = Icons.Outlined.BugReport
+    ),
+    SettingsSearchEntry(
+        id = "help_feature_request",
+        title = "Request a Feature",
+        description = "Submit a feature idea directly to Discord #feature-requests with community voting",
+        category = SettingsCategory.About,
+        page = SettingsPage.HelpFeedback,
+        keywords = listOf("feature", "idea", "suggestion", "request", "roadmap", "upvote"),
+        icon = Icons.Outlined.Lightbulb
+    ),
+    SettingsSearchEntry(
+        id = "help_support_ticket",
+        title = "Private Support Tickets",
+        description = "Open a private 1-on-1 support ticket and track replies directly inside the app",
+        category = SettingsCategory.About,
+        page = SettingsPage.HelpFeedback,
+        keywords = listOf("ticket", "support", "help", "contact", "reply", "receipt", "billing", "discord"),
+        icon = Icons.Outlined.SupportAgent
+    ),
+    SettingsSearchEntry(
+        id = "help_crash_reporting",
+        title = "Automatic Crash Reporting",
+        description = "Toggle anonymous crash stack trace reporting with zero PII",
+        category = SettingsCategory.About,
+        page = SettingsPage.HelpFeedback,
+        keywords = listOf("crash", "telemetry", "diagnostics", "stack", "logs", "privacy", "automatic"),
+        icon = Icons.Outlined.Shield
     )
 )
 

@@ -29,9 +29,42 @@ import java.util.concurrent.TimeUnit
 class EuthopiarApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
+        val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (isDebuggable) {
+            com.euthopiar.core.network.VaultCallTelemetry.enabled = true
+            try {
+                val filter = android.content.IntentFilter().apply {
+                    addAction("com.euthopiar.DEBUG_DUMP_CF_SPIKES")
+                    addAction("com.euthopiar.DEBUG_RESET_CF_SPIKES")
+                }
+                val receiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(ctx: Context?, intent: android.content.Intent?) {
+                        when (intent?.action) {
+                            "com.euthopiar.DEBUG_DUMP_CF_SPIKES" ->
+                                com.euthopiar.core.network.VaultCallTelemetry.dumpSummary(
+                                    intent.getStringExtra("label") ?: "manual"
+                                )
+                            "com.euthopiar.DEBUG_RESET_CF_SPIKES" ->
+                                com.euthopiar.core.network.VaultCallTelemetry.reset(
+                                    intent.getStringExtra("label") ?: "manual"
+                                )
+                        }
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    registerReceiver(receiver, filter)
+                }
+            } catch (_: Throwable) {}
+        }
+        com.euthopiar.data.telemetry.AppCrashReporter.install(this)
+        com.euthopiar.data.preferences.AppFontManager.restoreSync(this)
         com.euthopiar.data.gifts.OfficialVaultBootstrap.registerIfPresent(this)
         // Lightweight non-blocking reference wiring on main thread
         com.euthopiar.core.util.TmdbBridge.initDiskCache(cacheDir)
+        com.euthopiar.core.util.TmdbMediaExtrasClient.initDiskCache(cacheDir)
         com.euthopiar.core.util.TmdbBridge.configureStaticCatalog(com.euthopiar.core.BuildConfig.STATIC_CATALOG_BASE_URL)
         com.euthopiar.core.js.JsPluginStorage.getInstance(this)
         com.euthopiar.core.addons.AddonRepository.getInstance(this)
@@ -53,6 +86,8 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
             try {
                 DohDns.initHttpCache(cacheDir)
                 DohDns.DEFAULT.prefetch(
+                    "catalog.nuvio.tv",
+                    "v3.sg.media-imdb.com",
                     "euthopiar-vault.sehgalvansh716.workers.dev",
                     "thearcreactorguy.github.io",
                     "image.tmdb.org",
@@ -67,6 +102,14 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
 
             try {
                 com.euthopiar.data.tv.TvCompanionManager.getInstance(this@EuthopiarApp)
+            } catch (_: Exception) {}
+
+            try {
+                val crashEnabled = PreferencesRepository.getInstance(this@EuthopiarApp).crashReportingEnabled.first()
+                com.euthopiar.data.telemetry.AppCrashReporter.setEnabledSync(this@EuthopiarApp, crashEnabled)
+                if (crashEnabled) {
+                    com.euthopiar.data.telemetry.AppCrashReporter.flushPendingAsync(this@EuthopiarApp)
+                }
             } catch (_: Exception) {}
         }
 

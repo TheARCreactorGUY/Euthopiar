@@ -365,176 +365,13 @@ fun SupportEuthopiarSheet(
                     )
                 }
 
-                // Scrollable Body with NestedScrollConnection
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .nestedScroll(nestedScrollConnection)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 24.dp)
-                        .navigationBarsPadding()
-                        .padding(bottom = 24.dp)
-                ) {
-                    // Title
-                    Text(
-                        text = "Support Euthopiar",
-                        style = EuthopiarGlassTokens.HeaderTitle
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Subtitle
-                    Text(
-                        text = "Free and open source. If it is part of your evenings, your support helps keep it going.",
-                        style = EuthopiarGlassTokens.HeaderSubtitle
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Subtle Hairline Divider
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(EuthopiarGlassTokens.HairlineWidth)
-                            .background(EuthopiarGlassTokens.HairlineDivider)
-                    )
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Primary Button: "Support Euthopiar" with tactile 0.96f scale
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .focusRequester(focusRequester)
-                            .settingsPressable(scaleDown = 0.96f, onClick = openDonationLink)
-                            .tvFocusable(
-                                shape = CircleShape,
-                                focusedBorderColor = Accent,
-                                onClick = openDonationLink
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "Support Euthopiar",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp,
-                                    color = SettingsTokens.TextDark
-                                )
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.Outlined.OpenInNew,
-                                contentDescription = null,
-                                tint = SettingsTokens.TextDark,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Secondary Button: "Copy link" with tactile 0.96f scale
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(
-                                width = 0.5.dp,
-                                color = Color.White.copy(alpha = 0.18f),
-                                shape = CircleShape
-                            )
-                            .settingsPressable(scaleDown = 0.96f, onClick = copyDonationLink)
-                            .tvFocusable(shape = CircleShape, onClick = copyDonationLink),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Link,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Copy link",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp,
-                                    color = Color.White
-                                )
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Divider Row: "Or scan from another device"
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = Dimens.spacing4),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HorizontalDivider(
-                            modifier = Modifier.weight(1f),
-                            thickness = Dimens.HairlineWidth,
-                            color = EuthopiarColors.HairlineDivider
-                        )
-                        Text(
-                            text = "Or scan from another device",
-                            style = AppGlassTypography.caption.copy(
-                                color = EuthopiarColors.TextWhite45,
-                                textAlign = TextAlign.Center
-                            ),
-                            modifier = Modifier.padding(horizontal = Dimens.spacing12)
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.weight(1f),
-                            thickness = Dimens.HairlineWidth,
-                            color = EuthopiarColors.HairlineDivider
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(Dimens.spacing16))
-
-                    // QR Code Card (180dp white card)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = Dimens.spacing8),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(180.dp)
-                                .clip(ShapeL)
-                                .background(Color.White)
-                                .padding(Dimens.spacing12),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.qr_donation),
-                                contentDescription = "Support Euthopiar QR Code",
-                                modifier = Modifier.size(156.dp)
-                            )
-                        }
-                    }
-                }
+                SupportEuthopiarSheetBody(
+                    scrollState = scrollState,
+                    nestedScrollConnection = nestedScrollConnection,
+                    focusRequester = focusRequester,
+                    onOpenDonationLink = openDonationLink,
+                    onCopyDonationLink = copyDonationLink,
+                )
             }
         }
     }
@@ -545,5 +382,177 @@ fun SupportEuthopiarSheet(
             onDismiss = { showSupportChooser = false },
             onShowMessage = { snackbarController.show(it) },
         )
+    }
+}
+
+@Composable
+private fun SupportEuthopiarSheetBody(
+    scrollState: androidx.compose.foundation.ScrollState,
+    nestedScrollConnection: NestedScrollConnection,
+    focusRequester: FocusRequester,
+    onOpenDonationLink: () -> Unit,
+    onCopyDonationLink: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .nestedScroll(nestedScrollConnection)
+            .verticalScroll(scrollState)
+            .padding(horizontal = 24.dp)
+            .navigationBarsPadding()
+            .padding(bottom = 24.dp)
+    ) {
+        Text(
+            text = "Support Euthopiar",
+            style = EuthopiarGlassTokens.HeaderTitle
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = "Free and open source. If it is part of your evenings, your support helps keep it going.",
+            style = EuthopiarGlassTokens.HeaderSubtitle
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(EuthopiarGlassTokens.HairlineWidth)
+                .background(EuthopiarGlassTokens.HairlineDivider)
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .focusRequester(focusRequester)
+                .settingsPressable(scaleDown = 0.96f, onClick = onOpenDonationLink)
+                .tvFocusable(
+                    shape = CircleShape,
+                    focusedBorderColor = Accent,
+                    onClick = onOpenDonationLink
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "Support Euthopiar",
+                    style = TextStyle(
+                        fontFamily = AppFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        color = SettingsTokens.TextDark
+                    )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.Outlined.OpenInNew,
+                    contentDescription = null,
+                    tint = SettingsTokens.TextDark,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(
+                    width = 0.5.dp,
+                    color = Color.White.copy(alpha = 0.18f),
+                    shape = CircleShape
+                )
+                .settingsPressable(scaleDown = 0.96f, onClick = onCopyDonationLink)
+                .tvFocusable(shape = CircleShape, onClick = onCopyDonationLink),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Link,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Copy link",
+                    style = TextStyle(
+                        fontFamily = AppFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        color = Color.White
+                    )
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = Dimens.spacing4),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                thickness = Dimens.HairlineWidth,
+                color = EuthopiarColors.HairlineDivider
+            )
+            Text(
+                text = "Or scan from another device",
+                style = AppGlassTypography.caption.copy(
+                    color = EuthopiarColors.TextWhite45,
+                    textAlign = TextAlign.Center
+                ),
+                modifier = Modifier.padding(horizontal = Dimens.spacing12)
+            )
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                thickness = Dimens.HairlineWidth,
+                color = EuthopiarColors.HairlineDivider
+            )
+        }
+
+        Spacer(modifier = Modifier.height(Dimens.spacing16))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = Dimens.spacing8),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(180.dp)
+                    .clip(ShapeL)
+                    .background(Color.White)
+                    .padding(Dimens.spacing12),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.qr_donation),
+                    contentDescription = "Support Euthopiar QR Code",
+                    modifier = Modifier.size(156.dp)
+                )
+            }
+        }
     }
 }

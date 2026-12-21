@@ -213,31 +213,64 @@ private class MorphCardGeometry(
  *   throughout the entire morph and into the resting vertical list.
  * - Strictly ONE horizontal `2.dp` playback progress bar per episode (downloads report status via icon + `%` text).
  */
+data class EpisodeShelfState(
+    val detail: MediaDetail,
+    val selectedSeason: Int,
+    val seasonEpisodes: List<EpisodeItem>,
+    val targetEpisodeId: String?,
+    val episodePlaybackMap: Map<Pair<Int, Int>, PlaybackHistoryEntity>,
+    val episodeDownloadMap: Pair<Map<String, DownloadItem>, Map<Pair<Int, Int>, DownloadItem>>,
+    val episodeLayoutStyle: EpisodeLayoutStyle = EpisodeLayoutStyle.HORIZONTAL,
+    val selectedChunkIndex: Int = 0,
+    val chunkSize: Int = 20,
+    val isTvConnected: Boolean = false,
+    val connectedTvName: String? = null
+)
+
+data class EpisodeShelfCallbacks(
+    val onSelectChunk: (Int) -> Unit = {},
+    val onToggleEpisodeLayout: () -> Unit = {},
+    val onSelectSeason: () -> Unit,
+    val onOpenBatchDownload: () -> Unit = {},
+    val onPlayEpisode: (EpisodeItem) -> Unit,
+    val onDownloadEpisode: (EpisodeItem) -> Unit,
+    val onToggleWatched: (EpisodeItem) -> Unit,
+    val onAddToPlaylistEpisode: (EpisodeItem) -> Unit,
+    val onPlayOnTvEpisode: ((EpisodeItem) -> Unit)? = null,
+    val onShowMessage: (String) -> Unit = {}
+)
+
+/**
+ * Wraps EpisodeShelfSection parameters into state/callback structs so DEX register pressure
+ * stays well below 255 on Android 16 (API 36) ART bytecode verification (fixes VerifyError).
+ */
 @Composable
 fun EpisodeShelfSection(
-    detail: MediaDetail,
-    selectedSeason: Int,
-    seasonEpisodes: List<EpisodeItem>,
-    targetEpisodeId: String?,
-    episodePlaybackMap: Map<Pair<Int, Int>, PlaybackHistoryEntity>,
-    episodeDownloadMap: Pair<Map<String, DownloadItem>, Map<Pair<Int, Int>, DownloadItem>>,
-    episodeLayoutStyle: EpisodeLayoutStyle = EpisodeLayoutStyle.HORIZONTAL,
-    selectedChunkIndex: Int = 0,
-    chunkSize: Int = 20,
-    onSelectChunk: (Int) -> Unit = {},
-    onToggleEpisodeLayout: () -> Unit = {},
-    onSelectSeason: () -> Unit,
-    onOpenBatchDownload: () -> Unit = {},
-    onPlayEpisode: (EpisodeItem) -> Unit,
-    onDownloadEpisode: (EpisodeItem) -> Unit,
-    onToggleWatched: (EpisodeItem) -> Unit,
-    onAddToPlaylistEpisode: (EpisodeItem) -> Unit,
-    isTvConnected: Boolean = false,
-    connectedTvName: String? = null,
-    onPlayOnTvEpisode: ((EpisodeItem) -> Unit)? = null,
-    onShowMessage: (String) -> Unit = {},
+    state: EpisodeShelfState,
+    callbacks: EpisodeShelfCallbacks,
     modifier: Modifier = Modifier
 ) {
+    val detail = state.detail
+    val selectedSeason = state.selectedSeason
+    val seasonEpisodes = state.seasonEpisodes
+    val targetEpisodeId = state.targetEpisodeId
+    val episodePlaybackMap = state.episodePlaybackMap
+    val episodeDownloadMap = state.episodeDownloadMap
+    val episodeLayoutStyle = state.episodeLayoutStyle
+    val selectedChunkIndex = state.selectedChunkIndex
+    val chunkSize = state.chunkSize
+    val isTvConnected = state.isTvConnected
+    val connectedTvName = state.connectedTvName
+    val onSelectChunk = callbacks.onSelectChunk
+    val onToggleEpisodeLayout = callbacks.onToggleEpisodeLayout
+    val onSelectSeason = callbacks.onSelectSeason
+    val onOpenBatchDownload = callbacks.onOpenBatchDownload
+    val onPlayEpisode = callbacks.onPlayEpisode
+    val onDownloadEpisode = callbacks.onDownloadEpisode
+    val onToggleWatched = callbacks.onToggleWatched
+    val onAddToPlaylistEpisode = callbacks.onAddToPlaylistEpisode
+    val onPlayOnTvEpisode = callbacks.onPlayOnTvEpisode
+    val onShowMessage = callbacks.onShowMessage
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val isAmoled = LocalAmoledMode.current
@@ -442,197 +475,49 @@ fun EpisodeShelfSection(
     )
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Editorial unboxed header: strong baseline typography + whisper-quiet accent rule + vertical hairline divider
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Dimens.spacing16),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .pressable(
-                        scaleDown = 0.96f,
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.details_season_number, selectedSeason)
-                    ) {
-                        try {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                        } catch (_: Throwable) {}
-                        onSelectSeason()
-                    }
-                    .padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.details_season_number, selectedSeason),
-                        style = AppTypography.titleMedium.copy(
-                            fontSize = 22.sp,
-                            lineHeight = 25.sp,
-                            letterSpacing = (-0.35).sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = TextPrimary,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = TextPrimary.copy(alpha = 0.64f),
-                        modifier = Modifier.size(19.dp)
-                    )
+        EpisodeShelfHeaderRow(
+            selectedSeason = selectedSeason,
+            episodeCount = seasonEpisodes.size,
+            localLayoutStyle = localLayoutStyle,
+            isSeeAllExpanded = isSeeAllExpanded,
+            reduceMotion = reduceMotion,
+            chevronRotation = chevronRotation,
+            layoutIconRotation = layoutIconRotation,
+            onSelectSeason = {
+                try {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                } catch (_: Throwable) {}
+                onSelectSeason()
+            },
+            onToggleLayout = {
+                try {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                } catch (_: Throwable) {}
+                val prevVert = showVertical
+                val nextStyle = if (localLayoutStyle == EpisodeLayoutStyle.HORIZONTAL) {
+                    EpisodeLayoutStyle.VERTICAL
+                } else {
+                    EpisodeLayoutStyle.HORIZONTAL
                 }
-                Spacer(modifier = Modifier.height(2.dp))
-                Box(
-                    modifier = Modifier
-                        .width(26.dp)
-                        .height(1.5.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.36f))
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = if (seasonEpisodes.size == 1) {
-                        stringResource(R.string.details_episodes_one)
-                    } else {
-                        stringResource(R.string.details_episodes_many, seasonEpisodes.size)
-                    },
-                    style = AppTypography.labelSmall.copy(
-                        fontSize = 11.5.sp,
-                        lineHeight = 14.sp,
-                        letterSpacing = 0.35.sp,
-                        color = TextTertiary
-                    ).tabularNumbers(),
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Quiet unboxed layout toggle triggering pre-baked Ribbon Fan morph
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .pressable(
-                            scaleDown = 0.92f,
-                            role = Role.Button,
-                            onClickLabel = stringResource(R.string.details_episodes_layout_title)
-                        ) {
-                            try {
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            } catch (_: Throwable) {}
-                            val prevVert = showVertical
-                            val nextStyle = if (localLayoutStyle == EpisodeLayoutStyle.HORIZONTAL) {
-                                EpisodeLayoutStyle.VERTICAL
-                            } else {
-                                EpisodeLayoutStyle.HORIZONTAL
-                            }
-                            localLayoutStyle = nextStyle
-                            if (nextStyle == EpisodeLayoutStyle.HORIZONTAL) {
-                                isSeeAllExpanded = false
-                            }
-                            val nextVert = (nextStyle == EpisodeLayoutStyle.VERTICAL) || isSeeAllExpanded
-                            if (nextVert != prevVert) {
-                                triggerMorph(nextVertical = nextVert, style = EpisodeMorphStyle.RIBBON_FAN)
-                            }
-                            onToggleEpisodeLayout()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AnimatedContent(
-                        targetState = localLayoutStyle,
-                        transitionSpec = {
-                            if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap())
-                            else fadeIn(tween(150)) togetherWith fadeOut(tween(100))
-                        },
-                        modifier = Modifier.graphicsLayer { rotationZ = layoutIconRotation },
-                        label = "epLayoutToggleIcon"
-                    ) { style ->
-                        Icon(
-                            imageVector = if (style == EpisodeLayoutStyle.HORIZONTAL) {
-                                Icons.Outlined.ViewStream
-                            } else {
-                                Icons.Outlined.ViewCarousel
-                            },
-                            contentDescription = stringResource(R.string.details_episodes_layout_title),
-                            tint = TextPrimary.copy(alpha = 0.78f),
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
+                localLayoutStyle = nextStyle
+                if (nextStyle == EpisodeLayoutStyle.HORIZONTAL) {
+                    isSeeAllExpanded = false
                 }
-
-                // Hairline editorial separator + refined "See all" / "Show less" trigger
-                if (localLayoutStyle == EpisodeLayoutStyle.HORIZONTAL && seasonEpisodes.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .width(0.5.dp)
-                            .height(16.dp)
-                            .background(Color.White.copy(alpha = 0.16f))
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .pressable(
-                                scaleDown = 0.94f,
-                                role = Role.Button,
-                                onClickLabel = stringResource(
-                                    if (isSeeAllExpanded) R.string.details_show_less else R.string.details_see_all
-                                )
-                            ) {
-                                try {
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                } catch (_: Throwable) {}
-                                val nextExpanded = !isSeeAllExpanded
-                                isSeeAllExpanded = nextExpanded
-                                triggerMorph(nextVertical = nextExpanded, style = EpisodeMorphStyle.WATERFALL_JELLY)
-                            }
-                            .padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 6.dp)
-                    ) {
-                        AnimatedContent(
-                            targetState = isSeeAllExpanded,
-                            transitionSpec = {
-                                if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap())
-                                else fadeIn(tween(140)) togetherWith fadeOut(tween(100))
-                            },
-                            label = "seeAllLabel"
-                        ) { expanded ->
-                            Text(
-                                text = stringResource(if (expanded) R.string.details_show_less else R.string.details_see_all),
-                                style = AppTypography.labelLarge.copy(
-                                    fontSize = 13.5.sp,
-                                    letterSpacing = 0.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary.copy(alpha = 0.92f)
-                                ),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = TextPrimary.copy(alpha = 0.80f),
-                            modifier = Modifier
-                                .size(17.dp)
-                                .graphicsLayer { rotationZ = chevronRotation }
-                        )
-                    }
+                val nextVert = (nextStyle == EpisodeLayoutStyle.VERTICAL) || isSeeAllExpanded
+                if (nextVert != prevVert) {
+                    triggerMorph(nextVertical = nextVert, style = EpisodeMorphStyle.RIBBON_FAN)
                 }
-            }
-        }
+                onToggleEpisodeLayout()
+            },
+            onToggleSeeAll = {
+                try {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                } catch (_: Throwable) {}
+                val nextExpanded = !isSeeAllExpanded
+                isSeeAllExpanded = nextExpanded
+                triggerMorph(nextVertical = nextExpanded, style = EpisodeMorphStyle.WATERFALL_JELLY)
+            },
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -652,62 +537,23 @@ fun EpisodeShelfSection(
             return@Column
         }
 
-        // Full-width chunk pills shown cleanly ONLY for long seasons (>20 eps) while vertical list is active
-        AnimatedVisibility(
+        EpisodeShelfChunkPillsRow(
             visible = showVertical && chunkCount > 1,
-            enter = if (reduceMotion) fadeIn(snap()) else fadeIn(tween(180)) + expandVertically(spring(dampingRatio = 0.84f, stiffness = 280f)),
-            exit = if (reduceMotion) fadeOut(snap()) else fadeOut(tween(120)) + shrinkVertically(spring(dampingRatio = 0.90f, stiffness = 340f))
-        ) {
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                contentPadding = PaddingValues(horizontal = Dimens.spacing16),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(chunkCount) { idx ->
-                    val startEp = idx * chunkSize + 1
-                    val endEp = minOf((idx + 1) * chunkSize, seasonEpisodes.size)
-                    val isSelected = idx == safeChunk
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 36.dp)
-                            .adaptiveGlassSurface(
-                                shape = CircleShape,
-                                cornerRadius = 18.dp,
-                                hazeState = null,
-                                pressProgress = if (isSelected) 0.7f else 0f,
-                                appleHazeMaterial = if (isSelected) {
-                                    EuthopiarGlassTokens.AppleHazeMaterial.REGULAR
-                                } else {
-                                    EuthopiarGlassTokens.AppleHazeMaterial.ULTRA_THIN
-                                },
-                                isAmoled = isAmoled
-                            )
-                            .pressable(scaleDown = 0.95f, role = Role.Tab) {
-                                if (isMorphing) {
-                                    pendingChunkIndex = idx
-                                } else {
-                                    manualChunkOverride = true
-                                    onSelectChunk(idx)
-                                }
-                            }
-                            .padding(horizontal = 13.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "$startEp–$endEp",
-                            style = AppTypography.labelSmall.copy(
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) TextPrimary else TextWhite72
-                            ).tabularNumbers(),
-                            maxLines = 1
-                        )
-                    }
+            chunkCount = chunkCount,
+            chunkSize = chunkSize,
+            totalEpisodes = seasonEpisodes.size,
+            safeChunk = safeChunk,
+            isAmoled = isAmoled,
+            reduceMotion = reduceMotion,
+            onPickChunk = { idx ->
+                if (isMorphing) {
+                    pendingChunkIndex = idx
+                } else {
+                    manualChunkOverride = true
+                    onSelectChunk(idx)
                 }
-            }
-        }
+            },
+        )
 
         // Single unified stage: LazyRow when collapsed & idle; persistent morph/vertical stage when expanded or transitioning
         Box(
@@ -760,109 +606,34 @@ fun EpisodeShelfSection(
                     }
                 }
             } else {
-                // PRE-BAKED ZERO-RECOMPOSITION GPU 60FPS STAGE:
-                // - Capped to 5 (low-end) or 8 (standard) live single-Animatable drivers instead of 60 coroutines.
-                // - Zero per-frame .size(), .offset(), .clip(), or composition reads during animation:
-                //   EVERY matrix/alpha/height update executes strictly inside graphicsLayer {} / layout {}.
-                val snap = activeMorph
-                val morphItems = snap?.items ?: displayedVerticalEpisodes
-                val morphEpochKey = snap?.epoch ?: -1
-                val liveWaveCap = if (isLowEnd) 5 else 8
-                val liveCount = minOf(morphItems.size, liveWaveCap)
-
-                val geoms = remember(detail.id, selectedSeason, morphEpochKey, vertRowHPx, horizPadPx, stridePx) {
-                    val startMap = snap?.startXById.orEmpty()
-                    List(morphItems.size) { i ->
-                        val ep = morphItems[i]
-                        MorphCardGeometry(
-                            startX = startMap[ep.id] ?: (horizPadPx + i * stridePx),
-                            endX = horizPadPx,
-                            startY = 0f,
-                            endY = i * vertRowHPx,
-                            isEven = (i % 2 == 0)
-                        )
-                    }
-                }
-                val initialP = if (snap?.fromVertical == true) 1f else if (snap != null) 0f else if (showVertical) 1f else 0f
-                val morphAnims = remember(detail.id, selectedSeason, morphEpochKey, liveCount) {
-                    List(liveCount) { MorphCardAnimState(initialP) }
-                }
-                val restingHeightPx = if (showVertical) {
-                    morphItems.size * vertRowHPx
-                } else {
-                    with(density) { HorizCardTotalHeight.toPx() }
-                }
-                val startHeightPx = if (snap?.fromVertical == true) {
-                    morphItems.size * vertRowHPx
-                } else if (snap != null) {
-                    with(density) { HorizCardTotalHeight.toPx() }
-                } else {
-                    restingHeightPx
-                }
-                val heightAnim = remember(detail.id, selectedSeason, morphEpochKey) {
-                    Animatable(startHeightPx)
-                }
-                val tailAlphaAnim = remember(detail.id, selectedSeason, morphEpochKey) {
-                    Animatable(initialP)
-                }
-
-                LaunchedEffect(snap?.epoch, morphEpoch, showVertical) {
-                    val currentSnap = activeMorph ?: return@LaunchedEffect
-                    if (reduceMotion) {
-                        activeMorph = null
-                        return@LaunchedEffect
-                    }
-
-                    val isRibbon = currentSnap.style == EpisodeMorphStyle.RIBBON_FAN
-                    val pSpec = if (isRibbon) {
-                        spring<Float>(dampingRatio = 0.84f, stiffness = 265f)
-                    } else {
-                        spring<Float>(dampingRatio = 0.66f, stiffness = 205f)
-                    }
-                    val hSpec = if (isRibbon) {
-                        spring<Float>(dampingRatio = 0.84f, stiffness = 250f)
-                    } else {
-                        spring<Float>(dampingRatio = 0.80f, stiffness = 210f)
-                    }
-                    val targetP = if (showVertical) 1f else 0f
-                    val targetH = if (showVertical) {
-                        morphItems.size * vertRowHPx
-                    } else {
-                        with(density) { HorizCardTotalHeight.toPx() }
-                    }
-                    val isReversal = morphEpoch != currentSnap.epoch
-
-                    coroutineScope {
-                        launch { heightAnim.animateTo(targetH, hSpec) }
-                        if (morphItems.size > liveCount) {
-                            launch { tailAlphaAnim.animateTo(targetP, tween(if (showVertical) 240 else 150)) }
-                        }
-                        morphAnims.forEachIndexed { i, anim ->
-                            val staggerMs = if (isRibbon) {
-                                i * 10L
-                            } else if (showVertical) {
-                                i * 36L
-                            } else {
-                                (liveCount - 1 - i).coerceAtLeast(0) * 24L
-                            }
-                            launch {
-                                if (!isReversal && staggerMs > 0L) delay(staggerMs)
-                                anim.progress.animateTo(targetP, pSpec)
-                            }
-                        }
-                    }
-
-                    if (!showVertical) {
+                EpisodeShelfMorphOrVerticalStage(
+                    state = state,
+                    callbacks = callbacks,
+                    activeMorph = activeMorph,
+                    morphEpoch = morphEpoch,
+                    showVertical = showVertical,
+                    isMorphing = isMorphing,
+                    isLowEnd = isLowEnd,
+                    isAmoled = isAmoled,
+                    reduceMotion = reduceMotion,
+                    seasonPosterUrl = seasonPosterUrl,
+                    displayedVerticalEpisodes = displayedVerticalEpisodes,
+                    shelfEpisodes = shelfEpisodes,
+                    listState = listState,
+                    containerWidthPx = containerWidthPx,
+                    horizPadPx = horizPadPx,
+                    stridePx = stridePx,
+                    vertRowHPx = vertRowHPx,
+                    expandedDescEpId = expandedDescEpId,
+                    onToggleExpandedDesc = { epId ->
+                        expandedDescEpId = if (expandedDescEpId == epId) null else epId
+                    },
+                    onMorphFinishedCollapse = {
                         pendingChunkIndex = null
-                        if (currentSnap.returnShelfIndex in shelfEpisodes.indices) {
-                            // Restore LazyRow scroll position before unmounting morph stage so Frame 0 never flashes Episode 1
-                            listState.scrollToItem(
-                                currentSnap.returnShelfIndex,
-                                currentSnap.returnShelfOffsetPx.coerceAtLeast(0)
-                            )
-                            pendingShelfRestore = null
-                        }
-                    } else {
+                        pendingShelfRestore = null
+                        activeMorph = null
+                    },
+                    onMorphFinishedExpand = {
                         val queuedChunk = pendingChunkIndex
                         if (queuedChunk != null) {
                             pendingChunkIndex = null
@@ -871,208 +642,585 @@ fun EpisodeShelfSection(
                             expandedDescEpId = null
                             onSelectChunk(queuedChunk)
                         }
-                    }
-                    activeMorph = null
-                }
+                        activeMorph = null
+                    },
+                    onClearActiveMorph = { activeMorph = null },
+                )
+            }
+        }
 
-                val contentW = with(density) { (containerWidthPx - horizPadPx * 2f).coerceAtLeast(220f).toDp() }
-                val ribbonFanPx = with(density) { 32.dp.toPx() }
+        EpisodeShelfBatchFooterRow(
+            seasonEpisodes = seasonEpisodes,
+            episodeDownloadMap = episodeDownloadMap,
+            onOpenBatchDownload = onOpenBatchDownload,
+        )
+    }
+}
 
-                if (!isMorphing && showVertical) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Dimens.spacing16)
-                    ) {
-                        morphItems.forEachIndexed { idx, episode ->
-                            key(episode.id) {
-                                val playback = episodePlaybackMap[episode.seasonNumber to episode.episodeNumber]
-                                val progress = if (playback != null && playback.durationMs > 0) {
-                                    (playback.currentPositionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
-                                } else 0f
-                                val isWatched = playback?.isCompleted == true ||
-                                    (playback != null && playback.durationMs > 0 && playback.currentPositionMs >= (playback.durationMs * 0.9f).toLong())
-                                val isCurrent = episode.id == targetEpisodeId && !isWatched
-                                val epDownload = episodeDownloadMap.first[episode.id]
-                                    ?: episodeDownloadMap.second[episode.seasonNumber to episode.episodeNumber]
-
-                                UnifiedEpisodeMorphCard(
-                                    episode = episode,
-                                    detail = detail,
-                                    seasonPosterUrl = seasonPosterUrl,
-                                    progress = progress,
-                                    timeLeftLabel = if (!isWatched && progress > 0f) formatEpisodeTimeLeft(playback) else null,
-                                    isWatched = isWatched,
-                                    isCurrent = isCurrent,
-                                    downloadItem = epDownload,
-                                    morphProgress = 1f,
-                                    rowWidth = contentW,
-                                    isExpandedDesc = expandedDescEpId == episode.id,
-                                    showDivider = idx < morphItems.lastIndex,
-                                    interactive = true,
-                                    onRowClick = { expandedDescEpId = if (expandedDescEpId == episode.id) null else episode.id },
-                                    onPlay = { onPlayEpisode(episode) },
-                                    onDownload = { onDownloadEpisode(episode) },
-                                    onToggleWatched = { onToggleWatched(episode) },
-                                    onAddToPlaylist = { onAddToPlaylistEpisode(episode) },
-                                    onPlayOnTv = if (isTvConnected && onPlayOnTvEpisode != null) {
-                                        { onPlayOnTvEpisode(episode) }
-                                    } else null,
-                                    connectedTvName = connectedTvName,
-                                    onShowMessage = onShowMessage,
-                                    isAmoled = isAmoled,
-                                    useColumnLayout = true
-                                )
-                            }
-                        }
-                    }
+@Composable
+private fun EpisodeShelfHeaderRow(
+    selectedSeason: Int,
+    episodeCount: Int,
+    localLayoutStyle: EpisodeLayoutStyle,
+    isSeeAllExpanded: Boolean,
+    reduceMotion: Boolean,
+    chevronRotation: Float,
+    layoutIconRotation: Float,
+    onSelectSeason: () -> Unit,
+    onToggleLayout: () -> Unit,
+    onToggleSeeAll: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.spacing16),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .defaultMinSize(minHeight = 48.dp)
+                .pressable(
+                    scaleDown = 0.96f,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.details_season_number, selectedSeason),
+                    onClick = onSelectSeason
+                )
+                .padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.details_season_number, selectedSeason),
+                    style = AppTypography.titleMedium.copy(
+                        fontSize = 22.sp,
+                        lineHeight = 25.sp,
+                        letterSpacing = (-0.35).sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = TextPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = TextPrimary.copy(alpha = 0.64f),
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Box(
+                modifier = Modifier
+                    .width(26.dp)
+                    .height(1.5.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.36f))
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = if (episodeCount == 1) {
+                    stringResource(R.string.details_episodes_one)
                 } else {
-                    val isRibbon = snap?.style == EpisodeMorphStyle.RIBBON_FAN
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .layout { measurable, constraints ->
-                                val h = heightAnim.value.roundToInt().coerceAtLeast(0)
-                                val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
-                                layout(placeable.width, h) {
-                                    placeable.placeRelative(0, 0)
-                                }
-                            }
-                    ) {
-                        morphItems.forEachIndexed { idx, episode ->
-                            key(episode.id) {
-                                val geom = geoms[idx]
-                                val anim = morphAnims.getOrNull(idx)
-                                val playback = episodePlaybackMap[episode.seasonNumber to episode.episodeNumber]
-                                val watchProgress = if (playback != null && playback.durationMs > 0) {
-                                    (playback.currentPositionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
-                                } else 0f
-                                val isWatched = playback?.isCompleted == true ||
-                                    (playback != null && playback.durationMs > 0 && playback.currentPositionMs >= (playback.durationMs * 0.9f).toLong())
-                                val isCurrent = episode.id == targetEpisodeId && !isWatched
-                                val epDownload = episodeDownloadMap.first[episode.id]
-                                    ?: episodeDownloadMap.second[episode.seasonNumber to episode.episodeNumber]
+                    stringResource(R.string.details_episodes_many, episodeCount)
+                },
+                style = AppTypography.labelSmall.copy(
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.sp,
+                    letterSpacing = 0.35.sp,
+                    color = TextTertiary
+                ).tabularNumbers(),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
 
-                                PrebakedGpuMorphCard(
-                                    episode = episode,
-                                    detail = detail,
-                                    seasonPosterUrl = seasonPosterUrl,
-                                    progress = watchProgress,
-                                    timeLeftLabel = if (!isWatched && watchProgress > 0f) formatEpisodeTimeLeft(playback) else null,
-                                    isWatched = isWatched,
-                                    isCurrent = isCurrent,
-                                    downloadItem = epDownload,
-                                    rowWidth = contentW,
-                                    showDivider = idx < morphItems.lastIndex,
-                                    progressProvider = if (anim != null) {
-                                        { anim.progress.value }
-                                    } else {
-                                        { if (showVertical) 1f else 0f }
-                                    },
-                                    velocityProvider = if (anim != null) {
-                                        { anim.progress.velocity }
-                                    } else {
-                                        { 0f }
-                                    },
-                                    alphaOverrideProvider = if (anim == null) {
-                                        { tailAlphaAnim.value }
-                                    } else null,
-                                    geom = geom,
-                                    isRibbon = isRibbon,
-                                    ribbonFanPx = ribbonFanPx
-                                )
-                            }
-                        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .pressable(
+                        scaleDown = 0.92f,
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.details_episodes_layout_title),
+                        onClick = onToggleLayout
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedContent(
+                    targetState = localLayoutStyle,
+                    transitionSpec = {
+                        if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap())
+                        else fadeIn(tween(150)) togetherWith fadeOut(tween(100))
+                    },
+                    modifier = Modifier.graphicsLayer { rotationZ = layoutIconRotation },
+                    label = "epLayoutToggleIcon"
+                ) { style ->
+                    Icon(
+                        imageVector = if (style == EpisodeLayoutStyle.HORIZONTAL) {
+                            Icons.Outlined.ViewStream
+                        } else {
+                            Icons.Outlined.ViewCarousel
+                        },
+                        contentDescription = stringResource(R.string.details_episodes_layout_title),
+                        tint = TextPrimary.copy(alpha = 0.78f),
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
+
+            if (localLayoutStyle == EpisodeLayoutStyle.HORIZONTAL && episodeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .width(0.5.dp)
+                        .height(16.dp)
+                        .background(Color.White.copy(alpha = 0.16f))
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .pressable(
+                            scaleDown = 0.94f,
+                            role = Role.Button,
+                            onClickLabel = stringResource(
+                                if (isSeeAllExpanded) R.string.details_show_less else R.string.details_see_all
+                            ),
+                            onClick = onToggleSeeAll
+                        )
+                        .padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 6.dp)
+                ) {
+                    AnimatedContent(
+                        targetState = isSeeAllExpanded,
+                        transitionSpec = {
+                            if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap())
+                            else fadeIn(tween(140)) togetherWith fadeOut(tween(100))
+                        },
+                        label = "seeAllLabel"
+                    ) { expanded ->
+                        Text(
+                            text = stringResource(if (expanded) R.string.details_show_less else R.string.details_see_all),
+                            style = AppTypography.labelLarge.copy(
+                                fontSize = 13.5.sp,
+                                letterSpacing = 0.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary.copy(alpha = 0.92f)
+                            ),
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
+                    Icon(
+                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = TextPrimary.copy(alpha = 0.80f),
+                        modifier = Modifier
+                            .size(17.dp)
+                            .graphicsLayer { rotationZ = chevronRotation }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeShelfChunkPillsRow(
+    visible: Boolean,
+    chunkCount: Int,
+    chunkSize: Int,
+    totalEpisodes: Int,
+    safeChunk: Int,
+    isAmoled: Boolean,
+    reduceMotion: Boolean,
+    onPickChunk: (Int) -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reduceMotion) fadeIn(snap()) else fadeIn(tween(180)) + expandVertically(spring(dampingRatio = 0.84f, stiffness = 280f)),
+        exit = if (reduceMotion) fadeOut(snap()) else fadeOut(tween(120)) + shrinkVertically(spring(dampingRatio = 0.90f, stiffness = 340f))
+    ) {
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            contentPadding = PaddingValues(horizontal = Dimens.spacing16),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(chunkCount) { idx ->
+                val startEp = idx * chunkSize + 1
+                val endEp = minOf((idx + 1) * chunkSize, totalEpisodes)
+                val isSelected = idx == safeChunk
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 36.dp)
+                        .adaptiveGlassSurface(
+                            shape = CircleShape,
+                            cornerRadius = 18.dp,
+                            hazeState = null,
+                            pressProgress = if (isSelected) 0.7f else 0f,
+                            appleHazeMaterial = if (isSelected) {
+                                EuthopiarGlassTokens.AppleHazeMaterial.REGULAR
+                            } else {
+                                EuthopiarGlassTokens.AppleHazeMaterial.ULTRA_THIN
+                            },
+                            isAmoled = isAmoled
+                        )
+                        .pressable(scaleDown = 0.95f, role = Role.Tab) { onPickChunk(idx) }
+                        .padding(horizontal = 13.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "$startEp–$endEp",
+                        style = AppTypography.labelSmall.copy(
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) TextPrimary else TextWhite72
+                        ).tabularNumbers(),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeShelfMorphOrVerticalStage(
+    state: EpisodeShelfState,
+    callbacks: EpisodeShelfCallbacks,
+    activeMorph: MorphSnapshot?,
+    morphEpoch: Int,
+    showVertical: Boolean,
+    isMorphing: Boolean,
+    isLowEnd: Boolean,
+    isAmoled: Boolean,
+    reduceMotion: Boolean,
+    seasonPosterUrl: String?,
+    displayedVerticalEpisodes: List<EpisodeItem>,
+    shelfEpisodes: List<EpisodeItem>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    containerWidthPx: Float,
+    horizPadPx: Float,
+    stridePx: Float,
+    vertRowHPx: Float,
+    expandedDescEpId: String?,
+    onToggleExpandedDesc: (String) -> Unit,
+    onMorphFinishedCollapse: () -> Unit,
+    onMorphFinishedExpand: () -> Unit,
+    onClearActiveMorph: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val snap = activeMorph
+    val morphItems = snap?.items ?: displayedVerticalEpisodes
+    val morphEpochKey = snap?.epoch ?: -1
+    val liveWaveCap = if (isLowEnd) 5 else 8
+    val liveCount = minOf(morphItems.size, liveWaveCap)
+
+    val geoms = remember(state.detail.id, state.selectedSeason, morphEpochKey, vertRowHPx, horizPadPx, stridePx) {
+        val startMap = snap?.startXById.orEmpty()
+        List(morphItems.size) { i ->
+            val ep = morphItems[i]
+            MorphCardGeometry(
+                startX = startMap[ep.id] ?: (horizPadPx + i * stridePx),
+                endX = horizPadPx,
+                startY = 0f,
+                endY = i * vertRowHPx,
+                isEven = (i % 2 == 0)
+            )
+        }
+    }
+    val initialP = if (snap?.fromVertical == true) 1f else if (snap != null) 0f else if (showVertical) 1f else 0f
+    val morphAnims = remember(state.detail.id, state.selectedSeason, morphEpochKey, liveCount) {
+        List(liveCount) { MorphCardAnimState(initialP) }
+    }
+    val restingHeightPx = if (showVertical) {
+        morphItems.size * vertRowHPx
+    } else {
+        with(density) { HorizCardTotalHeight.toPx() }
+    }
+    val startHeightPx = if (snap?.fromVertical == true) {
+        morphItems.size * vertRowHPx
+    } else if (snap != null) {
+        with(density) { HorizCardTotalHeight.toPx() }
+    } else {
+        restingHeightPx
+    }
+    val heightAnim = remember(state.detail.id, state.selectedSeason, morphEpochKey) {
+        Animatable(startHeightPx)
+    }
+    val tailAlphaAnim = remember(state.detail.id, state.selectedSeason, morphEpochKey) {
+        Animatable(initialP)
+    }
+
+    LaunchedEffect(snap?.epoch, morphEpoch, showVertical) {
+        val currentSnap = activeMorph ?: return@LaunchedEffect
+        if (reduceMotion) {
+            onClearActiveMorph()
+            return@LaunchedEffect
+        }
+
+        val isRibbon = currentSnap.style == EpisodeMorphStyle.RIBBON_FAN
+        val pSpec = if (isRibbon) {
+            spring<Float>(dampingRatio = 0.84f, stiffness = 265f)
+        } else {
+            spring<Float>(dampingRatio = 0.66f, stiffness = 205f)
+        }
+        val hSpec = if (isRibbon) {
+            spring<Float>(dampingRatio = 0.84f, stiffness = 250f)
+        } else {
+            spring<Float>(dampingRatio = 0.80f, stiffness = 210f)
+        }
+        val targetP = if (showVertical) 1f else 0f
+        val targetH = if (showVertical) {
+            morphItems.size * vertRowHPx
+        } else {
+            with(density) { HorizCardTotalHeight.toPx() }
+        }
+        val isReversal = morphEpoch != currentSnap.epoch
+
+        coroutineScope {
+            launch { heightAnim.animateTo(targetH, hSpec) }
+            if (morphItems.size > liveCount) {
+                launch { tailAlphaAnim.animateTo(targetP, tween(if (showVertical) 240 else 150)) }
+            }
+            morphAnims.forEachIndexed { i, anim ->
+                val staggerMs = if (isRibbon) {
+                    i * 10L
+                } else if (showVertical) {
+                    i * 36L
+                } else {
+                    (liveCount - 1 - i).coerceAtLeast(0) * 24L
+                }
+                launch {
+                    if (!isReversal && staggerMs > 0L) delay(staggerMs)
+                    anim.progress.animateTo(targetP, pSpec)
                 }
             }
         }
 
-        // Quiet, always-discoverable batch download footer row (replaces the loud floating Select box!)
-        val seasonStats = remember(seasonEpisodes, episodeDownloadMap) {
-            var offline = 0
-            var active = 0
-            seasonEpisodes.forEach { ep ->
-                val item = episodeDownloadMap.first[ep.id] ?: episodeDownloadMap.second[ep.seasonNumber to ep.episodeNumber]
-                when (item?.state) {
-                    DownloadState.COMPLETED -> offline++
-                    DownloadState.DOWNLOADING, DownloadState.QUEUED, DownloadState.PAUSED -> active++
-                    else -> Unit
-                }
+        if (!showVertical) {
+            if (currentSnap.returnShelfIndex in shelfEpisodes.indices) {
+                listState.scrollToItem(
+                    currentSnap.returnShelfIndex,
+                    currentSnap.returnShelfOffsetPx.coerceAtLeast(0)
+                )
             }
-            offline to active
+            onMorphFinishedCollapse()
+        } else {
+            onMorphFinishedExpand()
         }
-        Spacer(modifier = Modifier.height(6.dp))
+    }
+
+    val contentW = with(density) { (containerWidthPx - horizPadPx * 2f).coerceAtLeast(220f).toDp() }
+    val ribbonFanPx = with(density) { 32.dp.toPx() }
+
+    if (!isMorphing && showVertical) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Dimens.spacing16)
         ) {
-            HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.08f))
+            morphItems.forEachIndexed { idx, episode ->
+                key(episode.id) {
+                    val playback = state.episodePlaybackMap[episode.seasonNumber to episode.episodeNumber]
+                    val progress = if (playback != null && playback.durationMs > 0) {
+                        (playback.currentPositionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    val isWatched = playback?.isCompleted == true ||
+                        (playback != null && playback.durationMs > 0 && playback.currentPositionMs >= (playback.durationMs * 0.9f).toLong())
+                    val isCurrent = episode.id == state.targetEpisodeId && !isWatched
+                    val epDownload = state.episodeDownloadMap.first[episode.id]
+                        ?: state.episodeDownloadMap.second[episode.seasonNumber to episode.episodeNumber]
+
+                    UnifiedEpisodeMorphCard(
+                        episode = episode,
+                        detail = state.detail,
+                        seasonPosterUrl = seasonPosterUrl,
+                        progress = progress,
+                        timeLeftLabel = if (!isWatched && progress > 0f) formatEpisodeTimeLeft(playback) else null,
+                        isWatched = isWatched,
+                        isCurrent = isCurrent,
+                        downloadItem = epDownload,
+                        morphProgress = 1f,
+                        rowWidth = contentW,
+                        isExpandedDesc = expandedDescEpId == episode.id,
+                        showDivider = idx < morphItems.lastIndex,
+                        interactive = true,
+                        onRowClick = { onToggleExpandedDesc(episode.id) },
+                        onPlay = { callbacks.onPlayEpisode(episode) },
+                        onDownload = { callbacks.onDownloadEpisode(episode) },
+                        onToggleWatched = { callbacks.onToggleWatched(episode) },
+                        onAddToPlaylist = { callbacks.onAddToPlaylistEpisode(episode) },
+                        onPlayOnTv = if (state.isTvConnected && callbacks.onPlayOnTvEpisode != null) {
+                            { callbacks.onPlayOnTvEpisode.invoke(episode) }
+                        } else null,
+                        connectedTvName = state.connectedTvName,
+                        onShowMessage = callbacks.onShowMessage,
+                        isAmoled = isAmoled,
+                        useColumnLayout = true
+                    )
+                }
+            }
+        }
+    } else {
+        val isRibbon = snap?.style == EpisodeMorphStyle.RIBBON_FAN
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .layout { measurable, constraints ->
+                    val h = heightAnim.value.roundToInt().coerceAtLeast(0)
+                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                    layout(placeable.width, h) {
+                        placeable.placeRelative(0, 0)
+                    }
+                }
+        ) {
+            morphItems.forEachIndexed { idx, episode ->
+                key(episode.id) {
+                    val geom = geoms[idx]
+                    val anim = morphAnims.getOrNull(idx)
+                    val playback = state.episodePlaybackMap[episode.seasonNumber to episode.episodeNumber]
+                    val watchProgress = if (playback != null && playback.durationMs > 0) {
+                        (playback.currentPositionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    val isWatched = playback?.isCompleted == true ||
+                        (playback != null && playback.durationMs > 0 && playback.currentPositionMs >= (playback.durationMs * 0.9f).toLong())
+                    val isCurrent = episode.id == state.targetEpisodeId && !isWatched
+                    val epDownload = state.episodeDownloadMap.first[episode.id]
+                        ?: state.episodeDownloadMap.second[episode.seasonNumber to episode.episodeNumber]
+
+                    PrebakedGpuMorphCard(
+                        episode = episode,
+                        detail = state.detail,
+                        seasonPosterUrl = seasonPosterUrl,
+                        progress = watchProgress,
+                        timeLeftLabel = if (!isWatched && watchProgress > 0f) formatEpisodeTimeLeft(playback) else null,
+                        isWatched = isWatched,
+                        isCurrent = isCurrent,
+                        downloadItem = epDownload,
+                        rowWidth = contentW,
+                        showDivider = idx < morphItems.lastIndex,
+                        progressProvider = if (anim != null) {
+                            { anim.progress.value }
+                        } else {
+                            { if (showVertical) 1f else 0f }
+                        },
+                        velocityProvider = if (anim != null) {
+                            { anim.progress.velocity }
+                        } else {
+                            { 0f }
+                        },
+                        alphaOverrideProvider = if (anim == null) {
+                            { tailAlphaAnim.value }
+                        } else null,
+                        geom = geom,
+                        isRibbon = isRibbon,
+                        ribbonFanPx = ribbonFanPx
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeShelfBatchFooterRow(
+    seasonEpisodes: List<EpisodeItem>,
+    episodeDownloadMap: Pair<Map<String, DownloadItem>, Map<Pair<Int, Int>, DownloadItem>>,
+    onOpenBatchDownload: () -> Unit,
+) {
+    val seasonStats = remember(seasonEpisodes, episodeDownloadMap) {
+        var offline = 0
+        var active = 0
+        seasonEpisodes.forEach { ep ->
+            val item = episodeDownloadMap.first[ep.id] ?: episodeDownloadMap.second[ep.seasonNumber to ep.episodeNumber]
+            when (item?.state) {
+                DownloadState.COMPLETED -> offline++
+                DownloadState.DOWNLOADING, DownloadState.QUEUED, DownloadState.PAUSED -> active++
+                else -> Unit
+            }
+        }
+        offline to active
+    }
+    Spacer(modifier = Modifier.height(6.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.spacing16)
+    ) {
+        HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.08f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 44.dp)
+                .pressable(scaleDown = 0.98f, role = Role.Button, onClick = onOpenBatchDownload)
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 44.dp)
-                    .pressable(scaleDown = 0.98f, role = Role.Button, onClick = onOpenBatchDownload)
-                    .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DownloadForOffline,
-                        contentDescription = null,
-                        tint = TextWhite54,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    val offlineLabel = stringResource(R.string.details_offline_short).lowercase()
-                    val activeLabel = stringResource(R.string.details_active_short)
-                    val batchStatus = remember(seasonStats, offlineLabel, activeLabel) {
-                        buildList {
-                            if (seasonStats.second > 0) add("${seasonStats.second} $activeLabel")
-                            if (seasonStats.first > 0) add("${seasonStats.first} $offlineLabel")
-                        }.joinToString("  ")
-                    }
-                    Text(
-                        text = stringResource(R.string.details_download_episodes),
-                        style = AppTypography.labelMedium.copy(
-                            fontSize = 12.5.sp,
-                            letterSpacing = 0.25.sp,
-                            color = TextWhite72
-                        )
-                    )
-                    if (batchStatus.isNotEmpty()) {
-                        Text(
-                            text = batchStatus,
-                            style = AppTypography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                color = TextTertiary
-                            ).tabularNumbers()
-                        )
-                    }
+                Icon(
+                    imageVector = Icons.Outlined.DownloadForOffline,
+                    contentDescription = null,
+                    tint = TextWhite54,
+                    modifier = Modifier.size(16.dp)
+                )
+                val offlineLabel = stringResource(R.string.details_offline_short).lowercase()
+                val activeLabel = stringResource(R.string.details_active_short)
+                val batchStatus = remember(seasonStats, offlineLabel, activeLabel) {
+                    buildList {
+                        if (seasonStats.second > 0) add("${seasonStats.second} $activeLabel")
+                        if (seasonStats.first > 0) add("${seasonStats.first} $offlineLabel")
+                    }.joinToString("  ")
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                Text(
+                    text = stringResource(R.string.details_download_episodes),
+                    style = AppTypography.labelMedium.copy(
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.25.sp,
+                        color = TextWhite72
+                    )
+                )
+                if (batchStatus.isNotEmpty()) {
                     Text(
-                        text = stringResource(R.string.details_select),
+                        text = batchStatus,
                         style = AppTypography.labelSmall.copy(
-                            fontSize = 12.sp,
-                            letterSpacing = 0.3.sp,
-                            color = TextWhite54
-                        )
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.ChevronRight,
-                        contentDescription = null,
-                        tint = TextWhite54,
-                        modifier = Modifier.size(16.dp)
+                            fontSize = 11.sp,
+                            color = TextTertiary
+                        ).tabularNumbers()
                     )
                 }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.details_select),
+                    style = AppTypography.labelSmall.copy(
+                        fontSize = 12.sp,
+                        letterSpacing = 0.3.sp,
+                        color = TextWhite54
+                    )
+                )
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = TextWhite54,
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
     }

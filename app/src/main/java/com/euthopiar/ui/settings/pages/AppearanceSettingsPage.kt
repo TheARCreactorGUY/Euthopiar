@@ -96,6 +96,7 @@ import dev.chrisbanes.haze.HazeState
 fun AppearanceSettingsPage(
     onBack: () -> Unit,
     onOpenCatalogRegions: () -> Unit = {},
+    onOpenTypography: () -> Unit = {},
     viewModel: AppearanceSettingsViewModel = viewModel(),
     modifier: Modifier = Modifier
 ) {
@@ -196,6 +197,42 @@ fun AppearanceSettingsPage(
                 ) {
                     Text(
                         text = regionSummary,
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            color = SettingsTokens.TextWhite72
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 148.dp)
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = SettingsTokens.TextWhite42,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        )
+
+        val typoContext = androidx.compose.ui.platform.LocalContext.current
+        val typoPrefs = remember(typoContext) { com.euthopiar.data.preferences.PreferencesRepository.getInstance(typoContext) }
+        val typoSync = remember(typoContext) { com.euthopiar.data.preferences.AppFontManager.readSyncState(typoContext) }
+        val typoState by typoPrefs.typographyState.collectAsState(initial = typoSync)
+
+        OpenSettingsRow(
+            title = stringResource(R.string.settings_typography_title),
+            subtitle = stringResource(R.string.settings_typography_row_subtitle),
+            onClick = onOpenTypography,
+            trailingContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = typoState.activeSummaryLabel(),
                         style = TextStyle(
                             fontFamily = AppFontFamily,
                             fontWeight = FontWeight.Medium,
@@ -804,100 +841,111 @@ private fun LiveInterfaceStageCard(
             }
 
             // Live 3-Poster Miniature Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                val rankAlphas = listOf(0.92f, 0.60f, 0.35f)
-                val rankLabels = listOf("01", "02", "03")
+            LiveInterfaceMiniPosterRow(
+                animatedWidth = animatedWidth,
+                animatedHeight = animatedHeight,
+                top10Style = top10Style,
+            )
+        }
+    }
+}
 
-                for (i in 0 until 3) {
+@Composable
+private fun LiveInterfaceMiniPosterRow(
+    animatedWidth: androidx.compose.ui.unit.Dp,
+    animatedHeight: androidx.compose.ui.unit.Dp,
+    top10Style: Top10Style,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        val rankAlphas = listOf(0.92f, 0.60f, 0.35f)
+        val rankLabels = listOf("01", "02", "03")
+
+        for (i in 0 until 3) {
+            Box(
+                modifier = Modifier
+                    .width(animatedWidth)
+                    .height(animatedHeight)
+                    .clip(ShapeM)
+                    .drawWithCache {
+                        val posterGradient = Brush.linearGradient(
+                            0.0f to Color.White.copy(alpha = 0.11f),
+                            1.0f to Color.White.copy(alpha = 0.03f),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height)
+                        )
+                        onDrawBehind {
+                            drawRect(brush = posterGradient)
+                        }
+                    }
+                    .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeM),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                if (top10Style == Top10Style.PosterTinted) {
+                    val density = LocalDensity.current
+                    val glowRadiusPx = with(density) { 36.dp.toPx() }
+                    val glowCenterX = with(density) { 16.dp.toPx() }
+                    val glowCenterYOffset = with(density) { 14.dp.toPx() }
                     Box(
                         modifier = Modifier
-                            .width(animatedWidth)
-                            .height(animatedHeight)
-                            .clip(ShapeM)
-                            .drawWithCache {
-                                val posterGradient = Brush.linearGradient(
-                                    0.0f to Color.White.copy(alpha = 0.11f),
-                                    1.0f to Color.White.copy(alpha = 0.03f),
-                                    start = Offset.Zero,
-                                    end = Offset(size.width, size.height)
-                                )
-                                onDrawBehind {
-                                    drawRect(brush = posterGradient)
-                                }
-                            }
-                            .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeM),
-                        contentAlignment = Alignment.BottomStart
-                    ) {
-                        if (top10Style == Top10Style.PosterTinted) {
-                            val density = LocalDensity.current
-                            val glowRadiusPx = with(density) { 36.dp.toPx() }
-                            val glowCenterX = with(density) { 16.dp.toPx() }
-                            val glowCenterYOffset = with(density) { 14.dp.toPx() }
-                            // Radial white/silver ambient glow behind numeral at bottom-left
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .drawBehind {
-                                        drawCircle(
-                                            brush = Brush.radialGradient(
-                                                0.0f to Color.White.copy(alpha = 0.20f),
-                                                1.0f to Color.Transparent,
-                                                center = Offset(glowCenterX, size.height - glowCenterYOffset),
-                                                radius = glowRadiusPx
-                                            )
-                                        )
-                                    }
-                            )
-                            Text(
-                                text = rankLabels[i],
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 18.sp,
-                                    lineHeight = 20.sp,
-                                    fontFeatureSettings = "tnum",
-                                    color = Color.White.copy(alpha = rankAlphas[i])
-                                ),
-                                modifier = Modifier.padding(start = 5.dp, bottom = 3.dp)
-                            )
-                        } else {
-                            // Architectural etched monochrome outline numeral preview
-                            val density = LocalDensity.current
-                            val miniStrokePx = with(density) { 1.35.dp.toPx() }
-                            val outlineBrush = Brush.verticalGradient(
-                                0.0f to Color.White.copy(alpha = 0.90f),
-                                0.65f to Color(0xFFC8D2E3).copy(alpha = 0.48f),
-                                1.0f to Color(0xFF7B859A).copy(alpha = 0.22f)
-                            )
-                            Box(modifier = Modifier.padding(start = 5.dp, bottom = 3.dp)) {
-                                Text(
-                                    text = rankLabels[i],
-                                    style = TextStyle(
-                                        fontFamily = AppFontFamily,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 20.sp,
-                                        lineHeight = 22.sp,
-                                        fontFeatureSettings = "tnum",
-                                        drawStyle = Stroke(width = miniStrokePx * 2f, join = StrokeJoin.Round),
-                                        brush = outlineBrush
-                                    )
-                                )
-                                Text(
-                                    text = rankLabels[i],
-                                    style = TextStyle(
-                                        fontFamily = AppFontFamily,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 20.sp,
-                                        lineHeight = 22.sp,
-                                        fontFeatureSettings = "tnum",
-                                        color = Color(0xFF0A0C12).copy(alpha = 0.85f)
+                            .fillMaxSize()
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        0.0f to Color.White.copy(alpha = 0.20f),
+                                        1.0f to Color.Transparent,
+                                        center = Offset(glowCenterX, size.height - glowCenterYOffset),
+                                        radius = glowRadiusPx
                                     )
                                 )
                             }
-                        }
+                    )
+                    Text(
+                        text = rankLabels[i],
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 18.sp,
+                            lineHeight = 20.sp,
+                            fontFeatureSettings = "tnum",
+                            color = Color.White.copy(alpha = rankAlphas[i])
+                        ),
+                        modifier = Modifier.padding(start = 5.dp, bottom = 3.dp)
+                    )
+                } else {
+                    val density = LocalDensity.current
+                    val miniStrokePx = with(density) { 1.35.dp.toPx() }
+                    val outlineBrush = Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = 0.90f),
+                        0.65f to Color(0xFFC8D2E3).copy(alpha = 0.48f),
+                        1.0f to Color(0xFF7B859A).copy(alpha = 0.22f)
+                    )
+                    Box(modifier = Modifier.padding(start = 5.dp, bottom = 3.dp)) {
+                        Text(
+                            text = rankLabels[i],
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 20.sp,
+                                lineHeight = 22.sp,
+                                fontFeatureSettings = "tnum",
+                                drawStyle = Stroke(width = miniStrokePx * 2f, join = StrokeJoin.Round),
+                                brush = outlineBrush
+                            )
+                        )
+                        Text(
+                            text = rankLabels[i],
+                            style = TextStyle(
+                                fontFamily = AppFontFamily,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 20.sp,
+                                lineHeight = 22.sp,
+                                fontFeatureSettings = "tnum",
+                                color = Color(0xFF0A0C12).copy(alpha = 0.85f)
+                            )
+                        )
                     }
                 }
             }

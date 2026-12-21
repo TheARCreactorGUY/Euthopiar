@@ -1,3 +1,28 @@
+## What's New in Euthopiar v1.9.7
+
+### Full Home Screen Localization & Arabic RTL Polish (Fixes #52)
+- Localized all Home Screen catalog headings, subtitles, section eyebrows, and all 24 regional discovery presets across all 8 app languages (English, Arabic, Spanish, French, Hindi, Indonesian, Portuguese (BR), and Turkish).
+- Translated remaining Home Screen labels including Hero metadata chips, **In Cinemas** / **Coming Soon** badges, and **Continue Watching** controls and dialogs.
+- Mirrored Hero contrast scrims and Top 10 card shadows for clean right-to-left (RTL) presentation in Arabic.
+
+### Typography Library & Catalog Rail Overhaul
+- Added **Settings → Appearance → Typography** with built-in font presets (defaulting to **Device System**) and custom `.ttf` / `.otf` font file import.
+- Unified typography tokens across Search, Library, Plugins, Repositories, and Video Player HUD so every screen respects your selected font.
+- Refined vertical catalog rail cards with the Split Ledger layout (2-line titles paired with stacked IMDb badge & score) and responsive phone-width scaling for consistent proportions across devices.
+
+### Smarter Typo-Tolerant Search & Faster Metadata
+- Added typo-tolerant fuzzy matching and instant suggestions in Search so misspelled movie and series titles still find the right result.
+- Improved Nuvio/addon metadata routing and disk-cached deferred extras for faster Details & Cast loads with far fewer background network calls.
+
+### Help & Feedback Hub, Crash Reporting & Supporter Refresh
+- Added **Settings → Help & Feedback** to submit bug reports, feature requests, and private support tickets (with in-app ticket reply tracking).
+- Added privacy-sanitized automatic crash reporting to catch and diagnose issues faster.
+- Updated Supporter Tiers, **Member Plus**, and Gift Box / Supporters Wall experiences across Buy Me a Coffee, Ko-fi, and GitHub Sponsors.
+
+### Stability & ART Verification Hardening
+- Refactored 23 complex Compose screens to stay safely below Android's 256-register DEX ceiling, permanently eliminating `VerifyError` crashes in Onboarding, Media Details, Supporters Wall, Gift Box, Plugins, Search, and Settings.
+---
+
 ## What's New in Euthopiar v1.9.5
 
 ### Playback Progress & Sync Reliability (Issue #47)

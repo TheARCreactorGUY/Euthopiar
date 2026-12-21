@@ -405,240 +405,31 @@ fun MultiEpisodeDownloadSheet(
                         .fillMaxWidth()
                         .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing12)
                 ) {
-                    // Season Switcher (unboxed underline tabs — clean, zero pill clutter)
-                    if (availableSeasons.size > 1) {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                            contentPadding = PaddingValues(end = Dimens.spacing8)
-                        ) {
-                            items(availableSeasons) { season ->
-                                val isAct = season == activeSeason
-                                val tColor by animateColorAsState(
-                                    targetValue = if (isAct) TextPrimary else EuthopiarGlassTokens.TextWhite54,
-                                    animationSpec = if (reduceMotion) snap() else tween(160),
-                                    label = "seasonTabColor"
-                                )
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .clickable(enabled = !batchState.isRunning, role = Role.Tab) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            activeSeason = season
-                                        }
-                                        .padding(vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "Season $season",
-                                        style = AppTypography.labelLarge.copy(
-                                            fontSize = 13.5.sp,
-                                            fontWeight = if (isAct) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = tColor
-                                        )
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .width(if (isAct) 24.dp else 0.dp)
-                                            .height(2.dp)
-                                            .clip(ShapeFull)
-                                            .background(TextPrimary)
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(Dimens.spacing8))
-                    }
-
-                    // Unified sliding segmented glass rail for Selection filter (zero 4-box clutter)
-                    val filterEntries = BatchEpisodeFilter.entries
-                    val selectedFilterIdx = filterEntries.indexOf(selectedFilter).coerceAtLeast(0)
-                    var segWidthPx by remember { mutableIntStateOf(0) }
-                    val indicatorOffsetPx by animateFloatAsState(
-                        targetValue = if (filterEntries.isNotEmpty()) {
-                            (segWidthPx.toFloat() / filterEntries.size.toFloat()) * selectedFilterIdx
-                        } else 0f,
-                        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 320f),
-                        label = "batchFilterSlide"
+                    BatchDownloadControlsHeader(
+                        availableSeasons = availableSeasons,
+                        activeSeason = activeSeason,
+                        selectedFilter = selectedFilter,
+                        preferredQuality = preferredQuality,
+                        preferSameProvider = preferSameProvider,
+                        batchState = batchState,
+                        reduceMotion = reduceMotion,
+                        onSelectSeason = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            activeSeason = it
+                        },
+                        onSelectFilter = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            selectedFilter = it
+                        },
+                        onSelectQuality = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            userSelectedQuality = it
+                        },
+                        onTogglePreferSameProvider = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            preferSameProvider = !preferSameProvider
+                        },
                     )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                            .padding(3.dp)
-                            .onSizeChanged { segWidthPx = it.width }
-                    ) {
-                        if (segWidthPx > 0) {
-                            val pillW = with(density) { (segWidthPx.toFloat() / filterEntries.size.toFloat()).toDp() }
-                            Box(
-                                modifier = Modifier
-                                    .offset { IntOffset(indicatorOffsetPx.roundToInt(), 0) }
-                                    .width(pillW)
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(TextPrimary)
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            filterEntries.forEach { filter ->
-                                val isSel = selectedFilter == filter
-                                val labelCol by animateColorAsState(
-                                    targetValue = if (isSel) EuthopiarGlassTokens.TextDark else EuthopiarGlassTokens.TextWhite72,
-                                    animationSpec = if (reduceMotion) snap() else tween(140),
-                                    label = "filterLabelCol"
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxSize()
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            enabled = !batchState.isRunning,
-                                            role = Role.Tab
-                                        ) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            selectedFilter = filter
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = filter.label,
-                                        style = AppTypography.labelSmall.copy(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = labelCol
-                                        ),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Quality",
-                            style = AppGlassTypography.sectionLabel.copy(fontSize = 12.sp)
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            BatchPreferredQuality.entries.forEach { quality ->
-                                val isSel = preferredQuality == quality
-                                val qCol by animateColorAsState(
-                                    targetValue = if (isSel) TextPrimary else EuthopiarGlassTokens.TextWhite54,
-                                    animationSpec = if (reduceMotion) snap() else tween(140),
-                                    label = "qualityCol"
-                                )
-                                Text(
-                                    text = quality.label,
-                                    style = AppTypography.labelMedium.copy(
-                                        fontSize = 12.5.sp,
-                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = qCol
-                                    ).tabularNumbers(),
-                                    modifier = Modifier
-                                        .clickable(enabled = !batchState.isRunning, role = Role.RadioButton) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            userSelectedQuality = quality
-                                        }
-                                        .padding(vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Prefer Same Provider hairline toggle row (no card-in-card border)
-                    Spacer(modifier = Modifier.height(Dimens.spacing8))
-                    HorizontalDivider(
-                        thickness = EuthopiarGlassTokens.HairlineWidth,
-                        color = EuthopiarGlassTokens.HairlineDivider
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = Dimens.minTouchTarget)
-                            .clickable(enabled = !batchState.isRunning, role = Role.Switch) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                preferSameProvider = !preferSameProvider
-                            }
-                            .padding(vertical = Dimens.spacing8),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Prefer same source",
-                                style = AppTypography.bodyLarge.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = EuthopiarGlassTokens.TextWhite96
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Use matching provider across episodes",
-                                style = AppGlassTypography.caption,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(Dimens.spacing12))
-                        MonochromeGlassSwitch(
-                            checked = preferSameProvider,
-                            enabled = !batchState.isRunning
-                        )
-                    }
-
-                    // Active Batch Resolution Banner
-                    AnimatedVisibility(visible = batchState.isRunning || !batchState.statusMessage.isNullOrBlank()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = Dimens.spacing8)
-                                .clip(ShapeS)
-                                .background(EuthopiarColors.SurfaceSubtle)
-                                .border(Dimens.HairlineWidth, EuthopiarColors.HairlineDivider, ShapeS)
-                                .padding(horizontal = Dimens.spacing12, vertical = Dimens.spacing8),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.spacing8)
-                        ) {
-                            val progressText = if (batchState.isRunning) {
-                                val label = batchState.currentEpisodeLabel ?: "Preparing..."
-                                val queuedNote = if (batchState.enqueuedCount > 0) " (${batchState.enqueuedCount} queued)" else ""
-                                "Resolving $label (${batchState.processedCount}/${batchState.totalCount})$queuedNote"
-                            } else {
-                                batchState.statusMessage.orEmpty()
-                            }
-                            Text(
-                                text = progressText,
-                                style = AppTypography.bodySmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    color = EuthopiarGlassTokens.TextWhite96
-                                ).tabularNumbers(),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (batchState.isRunning && batchState.totalCount > 0) {
-                                LinearProgressIndicator(
-                                    progress = { (batchState.processedCount.toFloat() / batchState.totalCount.toFloat()).coerceIn(0.03f, 1f) },
-                                    color = TextPrimary,
-                                    trackColor = EuthopiarColors.SurfaceElevated,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(Dimens.spacing4)
-                                        .clip(ShapeFull)
-                                )
-                            }
-                        }
-                    }
 
                     Spacer(modifier = Modifier.height(Dimens.spacing8))
                     HorizontalDivider(
@@ -689,103 +480,361 @@ fun MultiEpisodeDownloadSheet(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Primary Action CTA
-                    val ctaInteraction = remember { MutableInteractionSource() }
-                    val ctaPressed by ctaInteraction.collectIsPressedAsState()
-                    val ctaScale by animateFloatAsState(
-                        targetValue = if (ctaPressed && !reduceMotion) EuthopiarMotionTokens.PressScaleLarge else 1f,
-                        animationSpec = if (reduceMotion) snap() else EuthopiarMotionTokens.SpringPress,
-                        label = "batchCtaScale"
+                    BatchDownloadActionCta(
+                        batchState = batchState,
+                        selectedCount = selectedEpisodes.size,
+                        reduceMotion = reduceMotion,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            if (batchState.isRunning) {
+                                onCancelBatchDownload()
+                            } else {
+                                onStartBatchDownload(selectedEpisodes, preferredQuality, preferSameProvider)
+                            }
+                        },
                     )
-                    val canStart = !batchState.isRunning && selectedEpisodes.isNotEmpty()
-                    val ctaContainer = when {
-                        batchState.isRunning -> EuthopiarColors.SurfaceSelected
-                        canStart -> TextPrimary
-                        else -> EuthopiarColors.SurfaceSelected
-                    }
-                    val ctaContentColor = if (canStart) EuthopiarGlassTokens.TextDark else TextPrimary
+                }
+            }
+        }
+    }
+}
 
+@Composable
+private fun BatchDownloadControlsHeader(
+    availableSeasons: List<Int>,
+    activeSeason: Int,
+    selectedFilter: BatchEpisodeFilter,
+    preferredQuality: BatchPreferredQuality,
+    preferSameProvider: Boolean,
+    batchState: BatchDownloadState,
+    reduceMotion: Boolean,
+    onSelectSeason: (Int) -> Unit,
+    onSelectFilter: (BatchEpisodeFilter) -> Unit,
+    onSelectQuality: (BatchPreferredQuality) -> Unit,
+    onTogglePreferSameProvider: () -> Unit,
+) {
+    val density = LocalDensity.current
+    if (availableSeasons.size > 1) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(end = Dimens.spacing8)
+        ) {
+            items(availableSeasons) { season ->
+                val isAct = season == activeSeason
+                val tColor by animateColorAsState(
+                    targetValue = if (isAct) TextPrimary else EuthopiarGlassTokens.TextWhite54,
+                    animationSpec = if (reduceMotion) snap() else tween(160),
+                    label = "seasonTabColor"
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clickable(enabled = !batchState.isRunning, role = Role.Tab) {
+                            onSelectSeason(season)
+                        }
+                        .padding(vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Season $season",
+                        style = AppTypography.labelLarge.copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = if (isAct) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tColor
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(Dimens.buttonHeight)
-                            .graphicsLayer {
-                                scaleX = ctaScale
-                                scaleY = ctaScale
-                            }
-                            .clip(ShapeCard)
-                            .background(ctaContainer)
-                            .then(
-                                if (batchState.isRunning || !canStart) {
-                                    Modifier.border(
-                                        Dimens.HairlineWidth,
-                                        EuthopiarColors.HairlineBorder,
-                                        ShapeCard
-                                    )
-                                } else Modifier
-                            )
-                            .clickable(
-                                interactionSource = ctaInteraction,
-                                indication = null,
-                                enabled = batchState.isRunning || canStart,
-                                role = Role.Button
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                if (batchState.isRunning) {
-                                    onCancelBatchDownload()
-                                } else {
-                                    onStartBatchDownload(selectedEpisodes, preferredQuality, preferSameProvider)
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
+                            .width(if (isAct) 24.dp else 0.dp)
+                            .height(2.dp)
+                            .clip(ShapeFull)
+                            .background(TextPrimary)
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(Dimens.spacing8))
+    }
+
+    val filterEntries = BatchEpisodeFilter.entries
+    val selectedFilterIdx = filterEntries.indexOf(selectedFilter).coerceAtLeast(0)
+    var segWidthPx by remember { mutableIntStateOf(0) }
+    val indicatorOffsetPx by animateFloatAsState(
+        targetValue = if (filterEntries.isNotEmpty()) {
+            (segWidthPx.toFloat() / filterEntries.size.toFloat()) * selectedFilterIdx
+        } else 0f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 320f),
+        label = "batchFilterSlide"
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+            .padding(3.dp)
+            .onSizeChanged { segWidthPx = it.width }
+    ) {
+        if (segWidthPx > 0) {
+            val pillW = with(density) { (segWidthPx.toFloat() / filterEntries.size.toFloat()).toDp() }
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(indicatorOffsetPx.roundToInt(), 0) }
+                    .width(pillW)
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(TextPrimary)
+            )
+        }
+        Row(modifier = Modifier.fillMaxSize()) {
+            filterEntries.forEach { filter ->
+                val isSel = selectedFilter == filter
+                val labelCol by animateColorAsState(
+                    targetValue = if (isSel) EuthopiarGlassTokens.TextDark else EuthopiarGlassTokens.TextWhite72,
+                    animationSpec = if (reduceMotion) snap() else tween(140),
+                    label = "filterLabelCol"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = !batchState.isRunning,
+                            role = Role.Tab
                         ) {
-                            if (batchState.isRunning) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(Dimens.iconS),
-                                    color = TextPrimary,
-                                    strokeWidth = 2.dp
-                                )
-                                Text(
-                                    text = "Cancel Batch (${batchState.processedCount}/${batchState.totalCount})",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = AppTypography.labelLarge.copy(color = TextPrimary).tabularNumbers()
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.FileDownload,
-                                    contentDescription = null,
-                                    tint = ctaContentColor.copy(alpha = if (canStart) 1f else 0.55f),
-                                    modifier = Modifier.size(Dimens.iconM)
-                                )
-                                AnimatedContent(
-                                    targetState = if (selectedEpisodes.isEmpty()) {
-                                        "Select episodes to download"
-                                    } else {
-                                        "Download ${selectedEpisodes.size} ${if (selectedEpisodes.size == 1) "Episode" else "Episodes"}"
-                                    },
-                                    transitionSpec = {
-                                        if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap())
-                                        else fadeIn(tween(150)) togetherWith fadeOut(tween(100))
-                                    },
-                                    label = "batchCtaLabel"
-                                ) { ctaText ->
-                                    Text(
-                                        text = ctaText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = AppTypography.labelLarge.copy(
-                                            color = ctaContentColor.copy(alpha = if (canStart) 1f else 0.55f)
-                                        ).tabularNumbers()
-                                    )
-                                }
-                            }
+                            onSelectFilter(filter)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = filter.label,
+                        style = AppTypography.labelSmall.copy(
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                            color = labelCol
+                        ),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = "Quality",
+            style = AppGlassTypography.sectionLabel.copy(fontSize = 12.sp)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            BatchPreferredQuality.entries.forEach { quality ->
+                val isSel = preferredQuality == quality
+                val qCol by animateColorAsState(
+                    targetValue = if (isSel) TextPrimary else EuthopiarGlassTokens.TextWhite54,
+                    animationSpec = if (reduceMotion) snap() else tween(140),
+                    label = "qualityCol"
+                )
+                Text(
+                    text = quality.label,
+                    style = AppTypography.labelMedium.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                        color = qCol
+                    ).tabularNumbers(),
+                    modifier = Modifier
+                        .clickable(enabled = !batchState.isRunning, role = Role.RadioButton) {
+                            onSelectQuality(quality)
                         }
-                    }
+                        .padding(vertical = 6.dp)
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(Dimens.spacing8))
+    HorizontalDivider(
+        thickness = EuthopiarGlassTokens.HairlineWidth,
+        color = EuthopiarGlassTokens.HairlineDivider
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Dimens.minTouchTarget)
+            .clickable(enabled = !batchState.isRunning, role = Role.Switch) {
+                onTogglePreferSameProvider()
+            }
+            .padding(vertical = Dimens.spacing8),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Prefer same source",
+                style = AppTypography.bodyLarge.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = EuthopiarGlassTokens.TextWhite96
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "Use matching provider across episodes",
+                style = AppGlassTypography.caption,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(Dimens.spacing12))
+        MonochromeGlassSwitch(
+            checked = preferSameProvider,
+            enabled = !batchState.isRunning
+        )
+    }
+
+    AnimatedVisibility(visible = batchState.isRunning || !batchState.statusMessage.isNullOrBlank()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = Dimens.spacing8)
+                .clip(ShapeS)
+                .background(EuthopiarColors.SurfaceSubtle)
+                .border(Dimens.HairlineWidth, EuthopiarColors.HairlineDivider, ShapeS)
+                .padding(horizontal = Dimens.spacing12, vertical = Dimens.spacing8),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacing8)
+        ) {
+            val progressText = if (batchState.isRunning) {
+                val label = batchState.currentEpisodeLabel ?: "Preparing..."
+                val queuedNote = if (batchState.enqueuedCount > 0) " (${batchState.enqueuedCount} queued)" else ""
+                "Resolving $label (${batchState.processedCount}/${batchState.totalCount})$queuedNote"
+            } else {
+                batchState.statusMessage.orEmpty()
+            }
+            Text(
+                text = progressText,
+                style = AppTypography.bodySmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = EuthopiarGlassTokens.TextWhite96
+                ).tabularNumbers(),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (batchState.isRunning && batchState.totalCount > 0) {
+                LinearProgressIndicator(
+                    progress = { (batchState.processedCount.toFloat() / batchState.totalCount.toFloat()).coerceIn(0.03f, 1f) },
+                    color = TextPrimary,
+                    trackColor = EuthopiarColors.SurfaceElevated,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(Dimens.spacing4)
+                        .clip(ShapeFull)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatchDownloadActionCta(
+    batchState: BatchDownloadState,
+    selectedCount: Int,
+    reduceMotion: Boolean,
+    onClick: () -> Unit,
+) {
+    val ctaInteraction = remember { MutableInteractionSource() }
+    val ctaPressed by ctaInteraction.collectIsPressedAsState()
+    val ctaScale by animateFloatAsState(
+        targetValue = if (ctaPressed && !reduceMotion) EuthopiarMotionTokens.PressScaleLarge else 1f,
+        animationSpec = if (reduceMotion) snap() else EuthopiarMotionTokens.SpringPress,
+        label = "batchCtaScale"
+    )
+    val canStart = !batchState.isRunning && selectedCount > 0
+    val ctaContainer = when {
+        batchState.isRunning -> EuthopiarColors.SurfaceSelected
+        canStart -> TextPrimary
+        else -> EuthopiarColors.SurfaceSelected
+    }
+    val ctaContentColor = if (canStart) EuthopiarGlassTokens.TextDark else TextPrimary
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(Dimens.buttonHeight)
+            .graphicsLayer {
+                scaleX = ctaScale
+                scaleY = ctaScale
+            }
+            .clip(ShapeCard)
+            .background(ctaContainer)
+            .then(
+                if (batchState.isRunning || !canStart) {
+                    Modifier.border(
+                        Dimens.HairlineWidth,
+                        EuthopiarColors.HairlineBorder,
+                        ShapeCard
+                    )
+                } else Modifier
+            )
+            .clickable(
+                interactionSource = ctaInteraction,
+                indication = null,
+                enabled = batchState.isRunning || canStart,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
+        ) {
+            if (batchState.isRunning) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(Dimens.iconS),
+                    color = TextPrimary,
+                    strokeWidth = 2.dp
+                )
+                Text(
+                    text = "Cancel Batch (${batchState.processedCount}/${batchState.totalCount})",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = AppTypography.labelLarge.copy(color = TextPrimary).tabularNumbers()
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.FileDownload,
+                    contentDescription = null,
+                    tint = ctaContentColor.copy(alpha = if (canStart) 1f else 0.55f),
+                    modifier = Modifier.size(Dimens.iconM)
+                )
+                AnimatedContent(
+                    targetState = if (selectedCount == 0) {
+                        "Select episodes to download"
+                    } else {
+                        "Download $selectedCount ${if (selectedCount == 1) "Episode" else "Episodes"}"
+                    },
+                    transitionSpec = {
+                        if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap())
+                        else fadeIn(tween(150)) togetherWith fadeOut(tween(100))
+                    },
+                    label = "batchCtaLabel"
+                ) { ctaText ->
+                    Text(
+                        text = ctaText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = AppTypography.labelLarge.copy(
+                            color = ctaContentColor.copy(alpha = if (canStart) 1f else 0.55f)
+                        ).tabularNumbers()
+                    )
                 }
             }
         }

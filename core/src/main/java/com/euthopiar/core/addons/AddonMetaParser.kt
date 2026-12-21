@@ -194,6 +194,7 @@ object AddonMetaParser {
                     ?: vObj.ratingString("imdb_rating")
                     ?: vObj.ratingString("rating")
                     ?: vObj.ratingString("vote_average")
+                val epDuration = vObj.string("runtime") ?: vObj.string("duration")
                 EpisodeItem(
                     id = videoId,
                     title = epTitle,
@@ -202,6 +203,7 @@ object AddonMetaParser {
                     data = videoId,
                     thumbnail = epThumbnail,
                     description = epOverview,
+                    duration = epDuration,
                     rating = epRating
                 )
             }
@@ -225,7 +227,20 @@ object AddonMetaParser {
 
             val imdbId = if (id.startsWith("tt")) id else meta.string("imdb_id") ?: meta.string("imdbId")
 
-            val seasonPosters = parseSeasonPosters(meta)
+            // Record TMDB <-> IMDb ID mapping from Nuvio meta.links so downstream extras/branding
+            // never burn a Cloudflare /3/find/tt... lookup.
+            val linkedTmdbId = extractTmdbIdFromLinks(meta)
+            if (!linkedTmdbId.isNullOrBlank() && !imdbId.isNullOrBlank()) {
+                runCatching {
+                    com.euthopiar.core.util.TmdbBridge.recordIdMapping(
+                        tmdbId = linkedTmdbId,
+                        imdbId = imdbId,
+                        isTv = mediaType == MediaType.TV_SERIES || mediaType == MediaType.ANIME
+                    )
+                }
+            }
+
+            val seasonPosters = parseSeasonPosters(meta, videosArr)
 
             MediaDetail(
                 id = id,
@@ -268,15 +283,70 @@ object AddonMetaParser {
         return String.format(java.util.Locale.US, "%.1f", parsed)
     }
 
-    private fun parseSeasonPosters(meta: JsonObject): Map<Int, String> {
-        val seasonsArr = meta["seasons"] as? JsonArray ?: return emptyMap()
-        val map = LinkedHashMap<Int, String>()
-        for (elem in seasonsArr) {
+    private val TMDB_LINK_ID_REGEX = Regex("""themoviedb\.org/(?:movie|tv)/(\d+)""", RegexOption.IGNORE_CASE)
+
+    private fun extractTmdbIdFromLinks(meta: JsonObject): String? {
+        val links = meta["links"] as? JsonArray ?: return null
+        for (elem in links) {
             val obj = elem as? JsonObject ?: continue
-            val sNum = obj.int("season") ?: obj.int("seasonNumber") ?: obj.int("season_number") ?: continue
-            val poster = obj.string("poster") ?: obj.string("posterUrl") ?: continue
-            if (sNum > 0) map[sNum] = poster
+            val url = obj.string("url") ?: continue
+            val match = TMDB_LINK_ID_REGEX.find(url)
+            if (match != null) {
+                return match.groupValues[1]
+            }
         }
+        return null
+    }
+
+    private fun parseSeasonPosters(meta: JsonObject, videosArr: List<JsonObject>): Map<Int, String> {
+        val map = LinkedHashMap<Int, String>()
+
+        // 1. Explicit Stremio seasons array (e.g. Cinemeta / custom addons)
+        val seasonsArr = meta["seasons"] as? JsonArray
+        if (seasonsArr != null) {
+            for (elem in seasonsArr) {
+                val obj = elem as? JsonObject ?: continue
+                val sNum = obj.int("season") ?: obj.int("seasonNumber") ?: obj.int("season_number") ?: continue
+                val poster = obj.string("poster") ?: obj.string("posterUrl") ?: continue
+                if (sNum > 0) map[sNum] = poster
+            }
+        }
+
+        // 2. Nuvio app_extras.seasonPosters (1-indexed array of poster URLs)
+        val appExtrasSeasonPosters = (meta["app_extras"] as? JsonObject)?.get("seasonPosters") as? JsonArray
+        if (appExtrasSeasonPosters != null) {
+            appExtrasSeasonPosters.forEachIndexed { idx, elem ->
+                val sNum = idx + 1
+                if (map.containsKey(sNum)) return@forEachIndexed
+                when (elem) {
+                    is JsonPrimitive -> {
+                        if (elem !is kotlinx.serialization.json.JsonNull) {
+                            val url = elem.contentOrNull?.trim()
+                            if (!url.isNullOrBlank() && !url.equals("null", ignoreCase = true)) {
+                                map[sNum] = url
+                            }
+                        }
+                    }
+                    is JsonObject -> {
+                        val explicitSeason = elem.int("season") ?: elem.int("seasonNumber") ?: elem.int("season_number") ?: sNum
+                        val url = elem.string("poster") ?: elem.string("posterUrl") ?: elem.string("url")
+                        if (explicitSeason > 0 && !url.isNullOrBlank() && !map.containsKey(explicitSeason)) {
+                            map[explicitSeason] = url
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        }
+
+        // 3. Per-video seasonPoster field emitted by Nuvio Catalog
+        for (vObj in videosArr) {
+            val sNum = vObj.int("season") ?: continue
+            if (sNum <= 0 || map.containsKey(sNum)) continue
+            val poster = vObj.string("seasonPoster") ?: vObj.string("season_poster") ?: continue
+            map[sNum] = poster
+        }
+
         return map
     }
 

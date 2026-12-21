@@ -20,6 +20,7 @@ import com.euthopiar.ui.details.downloads.BatchPreferredQuality
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -115,6 +116,7 @@ class MediaDetailsViewModel(
     private var castProfileJob: Job? = null
     private var trailerEnrichJob: Job? = null
     private var brandingEnrichJob: Job? = null
+    private var seasonExtrasEnrichJob: Job? = null
     private var brandingLoadedKey: String? = null
     private val enrichedSeasonExtrasKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private var castRequestSeq: Long = 0L
@@ -217,6 +219,7 @@ class MediaDetailsViewModel(
         _trailers.value = emptyList()
         _providerBranding.value = null
         brandingEnrichJob?.cancel()
+        seasonExtrasEnrichJob?.cancel()
         brandingLoadedKey = null
         dismissCastDialog()
 
@@ -346,6 +349,28 @@ class MediaDetailsViewModel(
         brandingEnrichJob?.cancel()
         brandingEnrichJob = viewModelScope.launch(Dispatchers.IO) {
             try {
+                // 1) Serve immediately from memory/7-day disk cache with zero network calls
+                val cached = TmdbMediaExtrasClient.loadCachedMediaBranding(
+                    mediaId = detail.id,
+                    imdbId = detail.imdbId,
+                    type = detail.type,
+                    region = region
+                )
+                if (cached != null) {
+                    val latest = _uiState.value
+                    if (latest is MediaDetailsUiState.Success && latest.detail.id == detail.id) {
+                        _providerBranding.value = cached
+                    }
+                    return@launch
+                }
+
+                // 2) Short dwell timer so quick back-outs / instant Play taps don't hit Cloudflare
+                delay(1_200L)
+                val stillCurrent = _uiState.value
+                if (stillCurrent !is MediaDetailsUiState.Success || stillCurrent.detail.id != detail.id) {
+                    return@launch
+                }
+
                 val branding = TmdbMediaExtrasClient.fetchMediaBranding(
                     mediaId = detail.id,
                     imdbId = detail.imdbId,
@@ -356,7 +381,8 @@ class MediaDetailsViewModel(
                 if (latest is MediaDetailsUiState.Success && latest.detail.id == detail.id && branding != null) {
                     _providerBranding.value = branding
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 if (brandingLoadedKey == key) brandingLoadedKey = null
             }
         }
@@ -365,11 +391,20 @@ class MediaDetailsViewModel(
     private fun enrichSeasonExtras(detail: MediaDetail, season: Int) {
         if (season <= 0) return
         if (detail.type != MediaType.TV_SERIES && detail.type != MediaType.ANIME) return
+        val seasonEps = detail.episodes.filter { it.seasonNumber == season }
+        val hasSeasonPoster = detail.seasonPosters.containsKey(season)
+        val hasEpisodeRatings = seasonEps.any { !it.rating.isNullOrBlank() }
+        // Skip Cloudflare completely when Nuvio / primary addon already populated season poster & ratings.
+        if (hasSeasonPoster && (hasEpisodeRatings || seasonEps.isEmpty())) return
+
         val key = "${detail.id}:$season"
         if (!enrichedSeasonExtrasKeys.add(key)) return
 
-        viewModelScope.launch(Dispatchers.IO) {
+        seasonExtrasEnrichJob?.cancel()
+        seasonExtrasEnrichJob = viewModelScope.launch(Dispatchers.IO) {
             try {
+                // Short dwell delay so rapid season tab switching doesn't spam Cloudflare
+                delay(600L)
                 val extras = TmdbMediaExtrasClient.fetchSeasonExtras(
                     mediaId = detail.id,
                     imdbId = detail.imdbId,
@@ -404,8 +439,9 @@ class MediaDetailsViewModel(
                         )
                     )
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
                 enrichedSeasonExtrasKeys.remove(key)
+                if (t is kotlinx.coroutines.CancellationException) throw t
             }
         }
     }

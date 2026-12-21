@@ -138,35 +138,49 @@ fun SupporterCosmeticsPreviewCard(
     }
     val previewBannerKeys = remember { PixelArtCatalog.bundledBannerKeys }
 
-    val tierOptions = remember(previewBannerKeys.size, previewAvatars.size) {
+    val tierOptions = remember {
         listOf(
             SupporterTierOption(
+                id = "member_plus",
+                priceTag = SupporterConfig.MEMBERSHIP_MEMBER_PLUS_PRICE_TAG,
+                title = "Member Plus",
+                hint = "Early access",
+                desc = "All Premium Cosmetics while active, Glow, Discord & early builds",
+            ),
+            SupporterTierOption(
+                id = "member",
+                priceTag = SupporterConfig.MEMBERSHIP_MEMBER_PRICE_TAG,
+                title = "Member",
+                hint = "Active pass",
+                desc = "All Premium Cosmetics while active + Member-only Glow",
+            ),
+            SupporterTierOption(
                 id = "tier3",
-                priceTag = SupporterConfig.TIER_FULL_VAULT_PRICE_TAG,
-                title = "Full Vault",
-                hint = "Future drops",
-                desc = "All ${previewBannerKeys.size} scenes and all ${previewAvatars.size} avatars",
+                priceTag = SupporterConfig.TIER_LEGEND_PRICE_TAG,
+                title = "Legend",
+                hint = "Forever",
+                desc = "Own all current & future Premium Cosmetics forever",
             ),
             SupporterTierOption(
                 id = "tier2",
-                priceTag = SupporterConfig.TIER_CURATOR_PRICE_TAG,
-                title = "Curator Pick",
-                hint = null,
-                desc = "Pick any 5 scenes and 5 avatars",
+                priceTag = SupporterConfig.TIER_SUPPORTER_PLUS_PRICE_TAG,
+                title = "Supporter Plus",
+                hint = "Pick yours",
+                desc = "Hand-pick 7 Premium Cosmetics forever",
             ),
             SupporterTierOption(
                 id = "tier1",
-                priceTag = SupporterConfig.TIER_STARTER_PRICE_TAG,
-                title = "Starter Drop",
+                priceTag = SupporterConfig.TIER_SUPPORTER_PRICE_TAG,
+                title = "Supporter",
                 hint = null,
-                desc = "Random capsule: 2 scenes, 2 avatars",
+                desc = "Random drop: 3 Premium Cosmetics forever",
             ),
         )
     }
 
     var selectedBannerIndex by remember(previewBannerKeys) { mutableIntStateOf(0) }
     var selectedAvatarKey by remember(previewAvatars) { mutableStateOf(previewAvatars.firstOrNull()?.key) }
-    var selectedTierId by remember { mutableStateOf("tier3") }
+    var selectedTierId by remember { mutableStateOf("member") }
     var contextTabIndex by remember { mutableIntStateOf(0) }
     var scenesExpanded by remember { mutableStateOf(false) }
     var avatarsExpanded by remember { mutableStateOf(false) }

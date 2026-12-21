@@ -319,6 +319,10 @@ fun AppNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val visibleEntries by navController.visibleEntries.collectAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: NavTab.HOME.route
+    LaunchedEffect(currentRoute) {
+        com.euthopiar.core.telemetry.CrashBreadcrumbTracker.recordRoute(currentRoute)
+        com.euthopiar.core.network.VaultCallTelemetry.markScreen(currentRoute)
+    }
     val isFullscreenRoute: (String?) -> Boolean = { route ->
         route != null && (route.startsWith("details") || route.startsWith("player") || route.startsWith("settings/") || route.startsWith("recommender"))
     }
@@ -1458,7 +1462,20 @@ fun AppNavHost(
             ) {
                 com.euthopiar.ui.settings.pages.AppearanceSettingsPage(
                     onBack = { navController.popBackStack() },
-                    onOpenCatalogRegions = { navController.navigateSafely("settings/appearance/catalog_regions") }
+                    onOpenCatalogRegions = { navController.navigateSafely("settings/appearance/catalog_regions") },
+                    onOpenTypography = { navController.navigateSafely("settings/appearance/typography") }
+                )
+            }
+
+            composable(
+                route = "settings/appearance/typography",
+                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
+                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
+                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion) },
+                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
+            ) {
+                com.euthopiar.ui.settings.pages.TypographySettingsPage(
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -1568,6 +1585,19 @@ fun AppNavHost(
             }
 
             composable(
+                route = "settings/help_feedback",
+                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
+                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
+                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion) },
+                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
+            ) {
+                com.euthopiar.ui.settings.pages.HelpAndFeedbackSettingsPage(
+                    onBack = { navController.popBackStack() },
+                    onShowMessage = { snackbarController.show(it) }
+                )
+            }
+
+            composable(
                 route = "settings/about",
                 enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
                 exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
@@ -1577,7 +1607,8 @@ fun AppNavHost(
                 com.euthopiar.ui.settings.pages.AboutSettingsPage(
                     onBack = { navController.popBackStack() },
                     onNavigateToUpdates = { navController.navigateSafely("settings/updates") },
-                    onNavigateToSupporters = { navController.navigateSafely("settings/supporters") }
+                    onNavigateToSupporters = { navController.navigateSafely("settings/supporters") },
+                    onNavigateToHelpFeedback = { navController.navigateSafely("settings/help_feedback") }
                 )
             }
 

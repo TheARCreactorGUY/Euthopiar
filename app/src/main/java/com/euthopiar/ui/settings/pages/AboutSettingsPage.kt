@@ -76,7 +76,8 @@ fun AboutSettingsPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onNavigateToUpdates: (() -> Unit)? = null,
-    onNavigateToSupporters: (() -> Unit)? = null
+    onNavigateToSupporters: (() -> Unit)? = null,
+    onNavigateToHelpFeedback: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val reduceMotion = LocalReduceMotion.current
@@ -199,7 +200,7 @@ fun AboutSettingsPage(
 
         OpenSettingsRow(
             title = "Support Euthopiar",
-            subtitle = "Support via Buy Me a Coffee or Razorpay and help keep the application free",
+            subtitle = "Support via Ko-fi, Buy Me a Coffee, or GitHub Sponsors to keep Euthopiar free",
             onClick = { showSupportSheet = true },
             trailingContent = {
                 Icon(
@@ -210,6 +211,22 @@ fun AboutSettingsPage(
                 )
             }
         )
+
+        if (onNavigateToHelpFeedback != null) {
+            OpenSettingsRow(
+                title = "Help & Feedback",
+                subtitle = "Report bugs, suggest features, open private tickets & manage crash logs",
+                onClick = onNavigateToHelpFeedback,
+                trailingContent = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = SettingsTokens.TextWhite42,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            )
+        }
 
         if (onNavigateToSupporters != null) {
             OpenSettingsRow(

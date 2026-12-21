@@ -335,6 +335,7 @@ fun SnapWheelSelector(
                         Text(
                             text = option,
                             style = TextStyle(
+                                fontFamily = com.euthopiar.ui.theme.AppFontFamily,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White

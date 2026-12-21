@@ -18,22 +18,33 @@ class SupporterConfigTest {
     }
 
     @Test
-    fun defaultTiersMatchOptionA() {
+    fun defaultTiersAndMembershipsMatchRebalancedLadder() {
         assertEquals(listOf("tier3", "tier2", "tier1"), SupporterConfig.DEFAULT_TIERS.map { it.id })
-        val fullVault = SupporterConfig.DEFAULT_TIERS.first { it.id == "tier3" }
-        assertEquals(10.0, fullVault.oneTimeMinUsd, 0.001)
-        assertTrue(fullVault.includesMembership)
-        assertEquals("\$10+ · \$5/mo", fullVault.priceTag)
+        val legend = SupporterConfig.DEFAULT_TIERS.first { it.id == "tier3" }
+        assertEquals("Legend", legend.title)
+        assertEquals(25.0, legend.oneTimeMinUsd, 0.001)
+        assertFalse(legend.includesMembership)
+        assertEquals("\$25+", legend.priceTag)
 
-        val curator = SupporterConfig.DEFAULT_TIERS.first { it.id == "tier2" }
-        assertEquals(5.0, curator.oneTimeMinUsd, 0.001)
-        assertEquals(10.0, curator.oneTimeMaxExclusiveUsd!!, 0.001)
-        assertEquals("\$5–\$9.99", curator.priceTag)
+        val supporterPlus = SupporterConfig.DEFAULT_TIERS.first { it.id == "tier2" }
+        assertEquals("Supporter Plus", supporterPlus.title)
+        assertEquals(10.0, supporterPlus.oneTimeMinUsd, 0.001)
+        assertEquals(25.0, supporterPlus.oneTimeMaxExclusiveUsd!!, 0.001)
+        assertEquals("\$10–\$24.99", supporterPlus.priceTag)
 
-        val starter = SupporterConfig.DEFAULT_TIERS.first { it.id == "tier1" }
-        assertEquals(0.0, starter.oneTimeMinUsd, 0.001)
-        assertEquals(5.0, starter.oneTimeMaxExclusiveUsd!!, 0.001)
-        assertEquals("\$3", starter.priceTag)
+        val supporter = SupporterConfig.DEFAULT_TIERS.first { it.id == "tier1" }
+        assertEquals("Supporter", supporter.title)
+        assertEquals(0.0, supporter.oneTimeMinUsd, 0.001)
+        assertEquals(10.0, supporter.oneTimeMaxExclusiveUsd!!, 0.001)
+        assertEquals("\$3–\$9.99", supporter.priceTag)
+
+        assertEquals(listOf("member", "member_plus"), SupporterConfig.DEFAULT_MEMBERSHIPS.map { it.id })
+        val member = SupporterConfig.DEFAULT_MEMBERSHIPS.first { it.id == "member" }
+        assertEquals(5.0, member.monthlyUsd, 0.001)
+        assertEquals(50.0, member.annualUsd, 0.001)
+        val memberPlus = SupporterConfig.DEFAULT_MEMBERSHIPS.first { it.id == "member_plus" }
+        assertEquals(10.0, memberPlus.monthlyUsd, 0.001)
+        assertEquals(100.0, memberPlus.annualUsd, 0.001)
     }
 
     @Test
@@ -129,5 +140,15 @@ class SupporterConfigTest {
             isFeatured = false,
         )
         assertTrue(SupporterConfig.isHighTierSupporter(executive))
+        val memberPlus = BmacSupporterEntry(
+            id = "mp-1",
+            displayName = "Nova",
+            supporterKind = "membership",
+            tierLabel = "Member Plus",
+            badgeKey = "member_plus",
+            provider = "kofi",
+            isFeatured = false,
+        )
+        assertTrue(SupporterConfig.isHighTierSupporter(memberPlus))
     }
 }

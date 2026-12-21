@@ -171,17 +171,14 @@ private data class SupportTierUi(
 )
 
 private val OneTimeTiers = listOf(
-    SupportTierUi("3", "\$3", "Starter", "2 scenes, 2 avatars", "\$3 · Starter"),
-    SupportTierUi("5", "\$5", "Curator", "5 scenes, 5 avatars", "\$5 · Curator"),
-    SupportTierUi("10", "\$10", "Full Vault", "9 scenes, 18 avatars", "\$10 · Full Vault"),
+    SupportTierUi("3", "\$3+", "Supporter", "3 random cosmetics", "\$3–\$9.99 · Supporter"),
+    SupportTierUi("10", "\$10+", "Supporter Plus", "Pick 7 cosmetics", "\$10–\$24.99 · Supporter Plus"),
+    SupportTierUi("25", "\$25+", "Legend", "All Premium Cosmetics", "\$25+ · Legend"),
 )
 
-private val MonthlyTier = SupportTierUi(
-    key = "mo",
-    priceLabel = "\$5/mo",
-    title = "Full Vault member",
-    meta = "9 scenes, 18 avatars",
-    pillLabel = "\$5/mo · Full Vault",
+private val MonthlyTiers = listOf(
+    SupportTierUi("member", "\$5/mo", "Member", "All cosmetics + Glow + Discord", "\$5/mo · Member"),
+    SupportTierUi("member_plus", "\$10/mo", "Member Plus", "+ Early Access + Priority", "\$10/mo · Member Plus"),
 )
 
 private sealed interface DonationFlowState {
@@ -270,7 +267,8 @@ fun PremiereSupportOverlayContent(
     var providers by remember { mutableStateOf(SupporterConfig.activeDefaultProviders()) }
     var sceneIdx by remember { mutableIntStateOf(0) }
     var isMonthly by remember { mutableStateOf(false) }
-    var selectedOneTimeIndex by remember { mutableIntStateOf(2) } // Default: $10 Full Vault
+    var selectedOneTimeIndex by remember { mutableIntStateOf(1) } // Default: $10+ Supporter Plus
+    var selectedMonthlyIndex by remember { mutableIntStateOf(0) } // Default: $5/mo Member
     var qrExpanded by remember { mutableStateOf(false) }
     var copiedEmail by remember { mutableStateOf(false) }
     var flowState by remember { mutableStateOf<DonationFlowState>(DonationFlowState.Selecting) }
@@ -278,7 +276,7 @@ fun PremiereSupportOverlayContent(
     var pollCheckIndex by remember { mutableIntStateOf(0) }
     var attemptCounter by remember { mutableIntStateOf(0) }
 
-    val selectedTier = if (isMonthly) MonthlyTier else OneTimeTiers[selectedOneTimeIndex]
+    val selectedTier = if (isMonthly) MonthlyTiers[selectedMonthlyIndex] else OneTimeTiers[selectedOneTimeIndex]
 
     // Refresh remote extensible provider catalog without blocking initial frame
     LaunchedEffect(Unit) {
@@ -475,6 +473,8 @@ fun PremiereSupportOverlayContent(
                             onSelectMonthly = { isMonthly = it },
                             selectedOneTimeIndex = selectedOneTimeIndex,
                             onSelectOneTime = { selectedOneTimeIndex = it },
+                            selectedMonthlyIndex = selectedMonthlyIndex,
+                            onSelectMonthlyTier = { selectedMonthlyIndex = it },
                             providers = providers,
                             onProviderClick = { provider -> startCheckout(provider, true) },
                             qrExpanded = qrExpanded,
@@ -665,6 +665,8 @@ private fun SelectingStateContent(
     onSelectMonthly: (Boolean) -> Unit,
     selectedOneTimeIndex: Int,
     onSelectOneTime: (Int) -> Unit,
+    selectedMonthlyIndex: Int,
+    onSelectMonthlyTier: (Int) -> Unit,
     providers: List<SupportProviderSpec>,
     onProviderClick: (SupportProviderSpec) -> Unit,
     qrExpanded: Boolean,
@@ -981,43 +983,55 @@ private fun SelectingStateContent(
                 }
             } else {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .whiteFocusElevation(ControlShape, 8.dp)
-                        .clip(ControlShape)
-                        .background(Color.White)
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = MonthlyTier.title,
-                            style = TextStyle(
-                                fontFamily = AppFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.5.sp,
-                                color = FocusInk,
-                            ),
-                        )
-                        Text(
-                            text = "Every scene, avatar and future drop",
-                            style = TextStyle(
-                                fontFamily = AppFontFamily,
-                                fontSize = 11.5.sp,
-                                color = FocusInkSecondary,
-                            ),
-                        )
+                    MonthlyTiers.forEachIndexed { idx, tier ->
+                        val active = idx == selectedMonthlyIndex
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(if (active) Modifier.whiteFocusElevation(ControlShape, 8.dp) else Modifier)
+                                .clip(ControlShape)
+                                .background(if (active) Color.White else InnerFill)
+                                .border(
+                                    width = if (active) 0.dp else 0.6.dp,
+                                    color = if (active) Color.Transparent else EuthopiarColors.HairlineDivider,
+                                    shape = ControlShape,
+                                )
+                                .pressable(
+                                    scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                    role = Role.RadioButton,
+                                    onClickLabel = "${tier.priceLabel} ${tier.title}",
+                                    onClick = { onSelectMonthlyTier(idx) },
+                                )
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = tier.priceLabel,
+                                    style = TextStyle(
+                                        fontFamily = AppFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.5.sp,
+                                        color = if (active) FocusInk else EuthopiarColors.TextWhite96,
+                                    ).tabularNumbers(),
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = tier.title,
+                                    style = TextStyle(
+                                        fontFamily = AppFontFamily,
+                                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                                        fontSize = 11.5.sp,
+                                        color = if (active) FocusInkSecondary else EuthopiarColors.TextWhite54,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
-                    Text(
-                        text = MonthlyTier.priceLabel,
-                        style = TextStyle(
-                            fontFamily = AppFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
-                            color = FocusInk,
-                        ).tabularNumbers(),
-                    )
                 }
             }
 

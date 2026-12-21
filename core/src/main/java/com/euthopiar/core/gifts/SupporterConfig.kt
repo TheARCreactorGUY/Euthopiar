@@ -51,6 +51,15 @@ data class SupporterTierSpec(
     val includesMembership: Boolean,
 )
 
+data class SupporterMembershipSpec(
+    val id: String,
+    val priceTag: String,
+    val title: String,
+    val hint: String?,
+    val monthlyUsd: Double,
+    val annualUsd: Double,
+)
+
 /**
  * Single cross-platform source of truth for Euthopiar supporter providers,
  * URLs, Option A tier pricing, verified payment method tags, and display helpers.
@@ -65,9 +74,16 @@ object SupporterConfig {
     const val SUPPORT_CONFIG_ENDPOINT = "https://euthopiar-gifts.sehgalvansh716.workers.dev/support/config"
     const val COOLDOWN_MS = 6L * 60L * 60L * 1000L
 
-    const val TIER_FULL_VAULT_PRICE_TAG = "\$10+ · \$5/mo"
-    const val TIER_CURATOR_PRICE_TAG = "\$5–\$9.99"
-    const val TIER_STARTER_PRICE_TAG = "\$3"
+    const val TIER_LEGEND_PRICE_TAG = "\$25+"
+    const val TIER_SUPPORTER_PLUS_PRICE_TAG = "\$10–\$24.99"
+    const val TIER_SUPPORTER_PRICE_TAG = "\$3–\$9.99"
+    const val MEMBERSHIP_MEMBER_PRICE_TAG = "\$5/mo"
+    const val MEMBERSHIP_MEMBER_PLUS_PRICE_TAG = "\$10/mo"
+
+    // Legacy constant aliases kept for source compatibility
+    const val TIER_FULL_VAULT_PRICE_TAG = TIER_LEGEND_PRICE_TAG
+    const val TIER_CURATOR_PRICE_TAG = TIER_SUPPORTER_PLUS_PRICE_TAG
+    const val TIER_STARTER_PRICE_TAG = TIER_SUPPORTER_PRICE_TAG
 
     val DEFAULT_PROVIDERS: List<SupportProviderSpec> = listOf(
         SupportProviderSpec(
@@ -144,30 +160,49 @@ object SupporterConfig {
     val DEFAULT_TIERS: List<SupporterTierSpec> = listOf(
         SupporterTierSpec(
             id = "tier3",
-            priceTag = TIER_FULL_VAULT_PRICE_TAG,
-            title = "Full Vault",
-            hint = "Future drops",
-            oneTimeMinUsd = 10.0,
+            priceTag = TIER_LEGEND_PRICE_TAG,
+            title = "Legend",
+            hint = "Forever",
+            oneTimeMinUsd = 25.0,
             oneTimeMaxExclusiveUsd = null,
-            includesMembership = true,
+            includesMembership = false,
         ),
         SupporterTierSpec(
             id = "tier2",
-            priceTag = TIER_CURATOR_PRICE_TAG,
-            title = "Curator Pick",
-            hint = null,
-            oneTimeMinUsd = 5.0,
-            oneTimeMaxExclusiveUsd = 10.0,
+            priceTag = TIER_SUPPORTER_PLUS_PRICE_TAG,
+            title = "Supporter Plus",
+            hint = "Pick yours",
+            oneTimeMinUsd = 10.0,
+            oneTimeMaxExclusiveUsd = 25.0,
             includesMembership = false,
         ),
         SupporterTierSpec(
             id = "tier1",
-            priceTag = TIER_STARTER_PRICE_TAG,
-            title = "Starter Drop",
+            priceTag = TIER_SUPPORTER_PRICE_TAG,
+            title = "Supporter",
             hint = null,
             oneTimeMinUsd = 0.0,
-            oneTimeMaxExclusiveUsd = 5.0,
+            oneTimeMaxExclusiveUsd = 10.0,
             includesMembership = false,
+        ),
+    )
+
+    val DEFAULT_MEMBERSHIPS: List<SupporterMembershipSpec> = listOf(
+        SupporterMembershipSpec(
+            id = "member",
+            priceTag = MEMBERSHIP_MEMBER_PRICE_TAG,
+            title = "Member",
+            hint = "Active pass",
+            monthlyUsd = 5.0,
+            annualUsd = 50.0,
+        ),
+        SupporterMembershipSpec(
+            id = "member_plus",
+            priceTag = MEMBERSHIP_MEMBER_PLUS_PRICE_TAG,
+            title = "Member Plus",
+            hint = "Early access",
+            monthlyUsd = 10.0,
+            annualUsd = 100.0,
         ),
     )
 
@@ -278,6 +313,8 @@ object SupporterConfig {
         val badgeLower = supporter.badgeKey.orEmpty().lowercase(Locale.US)
         return supporter.isFeatured ||
             badgeLower == "supporter_tier3" ||
+            badgeLower == "member_plus" ||
+            tierLower.contains("member plus") ||
             tierLower.contains("tier 3") ||
             tierLower.contains("legend") ||
             tierLower.contains("full vault") ||

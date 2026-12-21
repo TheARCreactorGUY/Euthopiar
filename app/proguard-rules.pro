@@ -45,6 +45,9 @@
 # Keep official open-core vault bridge loaded via reflection
 -keep class com.euthopiar.official.** { *; }
 
+# Keep crash reporting & feedback telemetry DTOs intact under R8 minification
+-keep class com.euthopiar.core.telemetry.** { *; }
+
 # Suppress benign OkHttp / Conscrypt /BouncyCastle / JSR-305 warnings
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
