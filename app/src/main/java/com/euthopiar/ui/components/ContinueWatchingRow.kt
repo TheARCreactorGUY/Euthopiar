@@ -61,6 +61,7 @@ import com.euthopiar.core.repository.ProviderRepository
 import com.euthopiar.core.util.TmdbBridge
 import com.euthopiar.data.local.PlaybackHistoryEntity
 import com.euthopiar.ui.icons.LucideIcons
+import com.euthopiar.ui.theme.LocalHapticFeedbackEnabled
 import com.euthopiar.ui.theme.AppFontFamily
 import com.euthopiar.ui.theme.AppTypography
 import com.euthopiar.ui.theme.Dimens
@@ -108,6 +109,7 @@ fun ContinueWatchingRow(
     val bottomPadding = CardDimensions.railBottomSpacing(scaleMode)
     val reduceMotion = LocalReduceMotion.current
     val view = LocalView.current
+    val hapticsEnabled = LocalHapticFeedbackEnabled.current
 
     val continueWatchingState = androidx.compose.runtime.saveable.rememberSaveable(
         "continue_watching_row",
@@ -204,7 +206,7 @@ fun ContinueWatchingRow(
                 )
             },
             onConfirm = {
-                performQuietRemovalHaptic(view)
+                performQuietRemovalHaptic(view, enabled = hapticsEnabled)
                 onDeleteItem?.invoke(item)
                 itemToDelete = null
             },
@@ -222,7 +224,7 @@ fun ContinueWatchingRow(
             icon = LucideIcons.EyeOff,
             isDestructive = true,
             onConfirm = {
-                performQuietRemovalHaptic(view)
+                performQuietRemovalHaptic(view, enabled = hapticsEnabled)
                 val visibleIds = continueWatchingState.layoutInfo.visibleItemsInfo
                     .mapNotNull { it.key as? String }
                 if (onClearAllWithVisibleIds != null) {

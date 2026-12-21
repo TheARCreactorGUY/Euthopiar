@@ -696,6 +696,7 @@ fun AppNavHost(
                     !isAnyFullscreenVisible &&
                     navbarVisible.value
                 val navbarHazeModifier = if (needsNavbarHaze) Modifier.hazeSource(state = navbarHazeState) else Modifier
+                var pendingDetailsSearchQuery by remember { mutableStateOf<String?>(null) }
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
@@ -933,7 +934,9 @@ fun AppNavHost(
                     },
                     onOpenRecommender = {
                         navController.navigateSafely("recommender")
-                    }
+                    },
+                    initialQuery = pendingDetailsSearchQuery,
+                    onInitialQueryConsumed = { pendingDetailsSearchQuery = null }
                 )
             }
 
@@ -948,10 +951,10 @@ fun AppNavHost(
                     navArgument("posterUrl") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("logoUrl") { type = NavType.StringType; nullable = true; defaultValue = null }
                 ),
-                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
-                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
-                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion) },
-                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
+                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion, isRtl = isRtl) },
+                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion, isRtl = isRtl) },
+                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion, isRtl = isRtl) },
+                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion, isRtl = isRtl) }
             ) { backStackEntry ->
                 val rawMediaId = backStackEntry.arguments?.getString("mediaId") ?: return@composable
                 val mediaId = safeDecode(rawMediaId)
@@ -1039,6 +1042,14 @@ fun AppNavHost(
                     },
                     onOpenRecommender = {
                         navController.navigateSafely("recommender")
+                    },
+                    onNavigateToSearch = { query ->
+                        pendingDetailsSearchQuery = query
+                        navController.navigateSafely(NavTab.SEARCH.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 )
             }
@@ -1659,6 +1670,9 @@ fun AppNavHost(
                 Modifier
             }
 
+            var showNavbarProfileSwitcher by remember { mutableStateOf(false) }
+            var showNavbarProfileManagement by remember { mutableStateOf(false) }
+
             if (windowDimensions.useSideNavigationRail && !currentRoute.startsWith("player")) {
                 FrostedNavigationRail(
                     currentRoute = currentRoute,
@@ -1669,6 +1683,7 @@ fun AppNavHost(
                     profileName = activeProfile.name,
                     onTabSelected = onSelectNavTab,
                     onTabReselected = onReselectNavTab,
+                    onProfileLongPress = { showNavbarProfileSwitcher = true },
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .then(ignitionNavModifier)
@@ -1681,12 +1696,30 @@ fun AppNavHost(
                     style = navbarStyle,
                     onTabSelected = onSelectNavTab,
                     onTabReselected = onReselectNavTab,
+                    onProfileLongPress = { showNavbarProfileSwitcher = true },
                     isVisible = navbarVisible.value && !isAnyFullscreenVisible,
                     profileAvatarId = activeProfile.avatarId,
                     profileName = activeProfile.name,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .then(ignitionNavModifier)
+                )
+            }
+
+            if (showNavbarProfileSwitcher) {
+                QuickProfileSwitcherDialog(
+                    onDismissRequest = { showNavbarProfileSwitcher = false },
+                    onManageProfilesClick = {
+                        showNavbarProfileSwitcher = false
+                        showNavbarProfileManagement = true
+                    },
+                    hazeState = overlayHazeState
+                )
+            }
+
+            if (showNavbarProfileManagement) {
+                com.euthopiar.ui.profile.ProfileManagementSheet(
+                    onDismiss = { showNavbarProfileManagement = false }
                 )
             }
                     }

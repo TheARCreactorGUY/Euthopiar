@@ -251,7 +251,7 @@ class PreferencesKeyMappingTest {
 
         // Verify DonationConfig
         assertEquals("https://buymeacoffee.com/TheARCreactorGUY", com.euthopiar.data.common.DonationConfig.BUY_ME_A_COFFEE_URL)
-        assertEquals(24L * 60L * 60L * 1000L, com.euthopiar.data.common.DonationConfig.COOLDOWN_MS)
+        assertEquals(6L * 60L * 60L * 1000L, com.euthopiar.data.common.DonationConfig.COOLDOWN_MS)
     }
 
     @Test

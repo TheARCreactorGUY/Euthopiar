@@ -169,6 +169,15 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         icon = Icons.Outlined.FormatListNumbered
     ),
     SettingsSearchEntry(
+        id = "media_details_layout",
+        title = "Media Details Layout",
+        description = "Choose Classic, Monograph, Poster Ledger, Screening Room, or Key Art layout",
+        category = SettingsCategory.General,
+        page = SettingsPage.Appearance,
+        keywords = listOf("details", "layout", "classic", "monograph", "poster", "poster ledger", "screening", "screening room", "key art", "key-art", "hero"),
+        icon = LucideIcons.AspectRatio
+    ),
+    SettingsSearchEntry(
         id = "long_press_style",
         title = "Long-Press Sheet Style",
         description = "Select preview style: Hero peek, Glass menu, Tinted resume, Trailer card, Pill actions, Reaction list",
@@ -185,6 +194,42 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         page = SettingsPage.Appearance,
         keywords = listOf("motion", "animation", "reduce", "speed", "smooth"),
         icon = Icons.Outlined.MotionPhotosOff
+    ),
+    SettingsSearchEntry(
+        id = "haptic_feedback",
+        title = "Haptic Feedback",
+        description = "Enable or disable tactile vibration on taps, toggles, and gestures",
+        category = SettingsCategory.General,
+        page = SettingsPage.Appearance,
+        keywords = listOf("haptic", "vibration", "vibrate", "feedback", "tactile", "buzz"),
+        icon = Icons.Outlined.Vibration
+    ),
+    SettingsSearchEntry(
+        id = "audio_decoder",
+        title = "Audio Decoder (Auto / System / FFmpeg)",
+        description = "Switch audio decoding engine for unsupported AC3, EAC3, DTS, or TrueHD tracks",
+        category = SettingsCategory.General,
+        page = SettingsPage.Playback,
+        keywords = listOf("audio", "codec", "ffmpeg", "dts", "ac3", "eac3", "truehd", "unsupported", "sound", "decoder"),
+        icon = Icons.Outlined.GraphicEq
+    ),
+    SettingsSearchEntry(
+        id = "preferred_audio_language",
+        title = "Default Audio Language",
+        description = "Set your preferred default audio language (English, Hindi, etc.)",
+        category = SettingsCategory.General,
+        page = SettingsPage.Playback,
+        keywords = listOf("audio language", "english", "default language", "track", "dub"),
+        icon = Icons.Outlined.RecordVoiceOver
+    ),
+    SettingsSearchEntry(
+        id = "preferred_subtitle_language",
+        title = "Default Subtitle Language",
+        description = "Set your preferred default subtitle language or keep subtitles off",
+        category = SettingsCategory.General,
+        page = SettingsPage.Playback,
+        keywords = listOf("subtitle language", "captions", "english", "default subtitles", "off"),
+        icon = Icons.Outlined.Subtitles
     ),
 
     // Integrations

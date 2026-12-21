@@ -6,6 +6,7 @@ import com.euthopiar.core.model.*
 import com.euthopiar.core.network.DohDns
 import com.euthopiar.core.registry.PluginRegistry
 import com.euthopiar.core.util.TmdbBridge
+import com.euthopiar.core.util.TmdbMediaExtrasClient
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -1781,6 +1782,9 @@ open class ProviderRepository(
         cast = if (base.cast.isNotEmpty()) base.cast else enriched.cast,
         recommendations = if (base.recommendations.isNotEmpty()) base.recommendations else enriched.recommendations,
         trailerUrl = base.trailerUrl ?: enriched.trailerUrl,
+        trailers = if (base.trailers.isNotEmpty()) base.trailers else TmdbMediaExtrasClient.resolveTrailers(
+            base.copy(trailerUrl = base.trailerUrl ?: enriched.trailerUrl)
+        ),
         logoUrl = base.logoUrl ?: enriched.logoUrl,
         genres = if (base.genres.isNotEmpty()) base.genres else enriched.genres,
         directors = if (base.directors.isNotEmpty()) base.directors else enriched.directors,

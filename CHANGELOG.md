@@ -1,3 +1,31 @@
+## What's New in Euthopiar v1.9.5
+
+### Playback Progress & Sync Reliability (Issue #47)
+- **Non-seekable & short-clip protection:** Switching to non-seekable or range-failing cloud sources, or hitting short notice clips, can no longer overwrite saved progress, mark items completed early, fire false Trakt/Simkl scrobbles, or skip episodes.
+- **Timeline-aware resume handling:** Shorter alternate cuts clamp safely and require confirmed continuous playback before marking an episode complete; cold resumes keep a gentle safety buffer without drifting backwards.
+- **Accurate cross-device & multi-profile sync:** Fixed profile progress isolation so secondary profiles no longer read the default profile's playback state, stopped episode-order rollbacks across Supabase/Trakt/Simkl, preserved legitimate rewatches, and serialized Continue Watching clear & Undo updates so cleared shows stay cleared.
+- **Player & download fixes:** Fixed frozen position recovery during quality/server switches, prevented PiP dismissal background drift, resolved duplicate exit saves, and fixed Best Source downloads running slower than normal sources.
+
+### Media Details & Episode Experience
+- **4 selectable layouts:** Switch between Media Details styles right from Appearance settings, with refined backdrop framing, seamless non-AMOLED edges, and smart sticky-header fade timing.
+- **Liquid-glass hold-to-search back button:** Repositioned to the top-right with smooth fluid expansion into a compact search box on long press.
+- **Cast dialog & Trailers rail:** Tap any cast member to view their bio and previous titles with posters; trailers now live in their own consistent rail with clean thumbnails.
+- **Episode shelf redesign:** Switch smoothly between horizontal and vertical episode layouts at 60fps with season posters, IMDb badges, episode summaries, watch progress bars, and redesigned multi-episode download and 3-dot menus.
+- **Visual & metadata polish:** Added IMDb yellow badges, studio/OTT availability badges, reusable in-tab metadata caching, redesigned More Like This cards with content logos and AI Recommender CTA, and refreshed compact typography with Oswald.
+
+### Supporter Showcase, Navigation & New App Icon
+- **Creator Gift Box redesign:** Redesigned "Instant View" showcase and unwrap experience matching Euthopiar's glass system.
+- **Supporters Wall redesign:** "Final Reel" credits showcase with Google profile photos for supporters alongside Ko-fi, Buy Me a Coffee, and GitHub Sponsors tags.
+- **Navbar & quick profile switch:** Slightly larger floating navbar and profile button; long-press the profile circle to open the quick profile switcher.
+- **New monochrome Play+E app icon:** Crisp continuous superellipse icon with refined adaptive layers across all Android launcher shapes.
+
+### Unified Support Dialog & Payment Verification
+- **Fixed-height glass support dialog:** Merged the support reminder and provider chooser into one consistent glass dialog that matches your selected glass mode (**Liquid Glass**, **Frosted Glass**, or **Blur off**) and **AMOLED** theme.
+- **Verified payment method badges:** Displays accurate payment methods on each option (Ko-fi, Buy Me a Coffee including Link, and GitHub Sponsors), plus an inline dual-QR drawer.
+- **Automatic payment confirmation:** Checks for confirmed support automatically when returning from checkout, with clear loading, success, and recovery states plus inline receipt ID linking.
+- **6-hour supporter-aware reminder:** Reduced reminder cooldown to 6 hours and automatically hides it for active supporters.
+---
+
 # Euthopiar Mobile v1.9.2
 
 ## ✨ New Features

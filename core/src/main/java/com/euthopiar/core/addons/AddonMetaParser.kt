@@ -3,7 +3,9 @@ package com.euthopiar.core.addons
 import com.euthopiar.core.model.CastMember
 import com.euthopiar.core.model.EpisodeItem
 import com.euthopiar.core.model.MediaDetail
+import com.euthopiar.core.model.MediaTrailer
 import com.euthopiar.core.model.MediaType
+import com.euthopiar.core.util.TmdbMediaExtrasClient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -89,31 +91,60 @@ object AddonMetaParser {
                 }
             } ?: emptyList()
 
-            val trailerUrl = (meta["trailers"] as? JsonArray)?.firstNotNullOfOrNull { elem ->
-                when (elem) {
-                    is JsonObject -> {
-                        val src = elem.string("source")
-                        if (!src.isNullOrBlank()) {
-                            if (src.startsWith("http://") || src.startsWith("https://")) src
-                            else "https://www.youtube.com/watch?v=$src"
-                        } else null
-                    }
-                    is JsonPrimitive -> {
-                        if (elem is kotlinx.serialization.json.JsonNull) null
-                        else {
-                            val s = elem.contentOrNull?.trim()
-                            if (!s.isNullOrBlank() && !s.equals("null", ignoreCase = true)) {
-                                if (s.startsWith("http://") || s.startsWith("https://")) s
-                                else "https://www.youtube.com/watch?v=$s"
-                            } else null
-                        }
-                    }
-                    else -> null
-                }
-            } ?: meta.string("trailer")?.let { t ->
-                if (t.startsWith("http://") || t.startsWith("https://")) t
-                else "https://www.youtube.com/watch?v=$t"
+            val parsedTrailers = mutableListOf<MediaTrailer>()
+            val seenTrailerKeys = HashSet<String>()
+            fun addTrailerCandidate(
+                rawSource: String?,
+                rawType: String? = null,
+                rawTitle: String? = null
+            ) {
+                val s = rawSource?.trim()?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) } ?: return
+                val fullUrl = if (s.startsWith("http://") || s.startsWith("https://")) s
+                else "https://www.youtube.com/watch?v=$s"
+                val ytKey = TmdbMediaExtrasClient.extractYoutubeKey(s)
+                val dedupeKey = ytKey ?: fullUrl
+                if (!seenTrailerKeys.add(dedupeKey)) return
+                val normalizedType = rawType?.trim()?.takeIf { it.isNotBlank() } ?: "Trailer"
+                val fallbackIndex = parsedTrailers.count { (it.type ?: "Trailer").equals(normalizedType, ignoreCase = true) } + 1
+                val displayTitle = rawTitle?.trim()?.takeIf { it.isNotBlank() }
+                    ?: if (fallbackIndex == 1) normalizedType else "$normalizedType $fallbackIndex"
+                parsedTrailers.add(
+                    MediaTrailer(
+                        id = dedupeKey,
+                        url = fullUrl,
+                        title = displayTitle,
+                        type = normalizedType,
+                        thumbnailUrl = ytKey?.let(TmdbMediaExtrasClient::youtubeThumbnailUrl),
+                        youtubeKey = ytKey
+                    )
+                )
             }
+
+            (meta["trailers"] as? JsonArray)?.forEach { elem ->
+                when (elem) {
+                    is JsonObject -> addTrailerCandidate(
+                        rawSource = elem.string("source") ?: elem.string("url"),
+                        rawType = elem.string("type"),
+                        rawTitle = elem.string("name") ?: elem.string("title")
+                    )
+                    is JsonPrimitive -> if (elem !is kotlinx.serialization.json.JsonNull) {
+                        addTrailerCandidate(elem.contentOrNull)
+                    }
+                    else -> Unit
+                }
+            }
+            (meta["trailerStreams"] as? JsonArray)?.forEach { elem ->
+                val obj = elem as? JsonObject ?: return@forEach
+                addTrailerCandidate(
+                    rawSource = obj.string("ytId") ?: obj.string("source") ?: obj.string("url"),
+                    rawType = obj.string("type") ?: "Trailer",
+                    rawTitle = obj.string("title") ?: obj.string("name")
+                )
+            }
+            if (parsedTrailers.isEmpty()) {
+                meta.string("trailer")?.let { addTrailerCandidate(it) }
+            }
+            val trailerUrl = parsedTrailers.firstOrNull()?.url
 
             val hintsObj = meta["behaviorHints"] as? JsonObject
             val defaultVideoId = hintsObj?.string("defaultVideoId")
@@ -159,6 +190,10 @@ object AddonMetaParser {
                 val epTitle = vObj.string("title") ?: vObj.string("name") ?: "Episode $epNum"
                 val epThumbnail = vObj.string("thumbnail") ?: vObj.string("poster")
                 val epOverview = vObj.string("overview") ?: vObj.string("description")
+                val epRating = vObj.ratingString("imdbRating")
+                    ?: vObj.ratingString("imdb_rating")
+                    ?: vObj.ratingString("rating")
+                    ?: vObj.ratingString("vote_average")
                 EpisodeItem(
                     id = videoId,
                     title = epTitle,
@@ -166,7 +201,8 @@ object AddonMetaParser {
                     episodeNumber = epNum,
                     data = videoId,
                     thumbnail = epThumbnail,
-                    description = epOverview
+                    description = epOverview,
+                    rating = epRating
                 )
             }
 
@@ -189,6 +225,8 @@ object AddonMetaParser {
 
             val imdbId = if (id.startsWith("tt")) id else meta.string("imdb_id") ?: meta.string("imdbId")
 
+            val seasonPosters = parseSeasonPosters(meta)
+
             MediaDetail(
                 id = id,
                 title = name,
@@ -208,7 +246,9 @@ object AddonMetaParser {
                 logoUrl = logo,
                 imdbId = imdbId,
                 trailerUrl = trailerUrl,
-                directors = directors
+                trailers = parsedTrailers,
+                directors = directors,
+                seasonPosters = seasonPosters
             )
         } catch (e: Exception) {
             try {
@@ -216,6 +256,28 @@ object AddonMetaParser {
             } catch (_: Throwable) {}
             null
         }
+    }
+
+    private fun JsonObject.ratingString(name: String): String? {
+        val primitive = this[name] as? JsonPrimitive ?: return null
+        if (primitive is kotlinx.serialization.json.JsonNull) return null
+        val raw = primitive.contentOrNull?.trim()?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+            ?: return null
+        val parsed = raw.substringBefore('/').trim().toDoubleOrNull() ?: return null
+        if (parsed <= 0.0 || parsed > 10.0) return null
+        return String.format(java.util.Locale.US, "%.1f", parsed)
+    }
+
+    private fun parseSeasonPosters(meta: JsonObject): Map<Int, String> {
+        val seasonsArr = meta["seasons"] as? JsonArray ?: return emptyMap()
+        val map = LinkedHashMap<Int, String>()
+        for (elem in seasonsArr) {
+            val obj = elem as? JsonObject ?: continue
+            val sNum = obj.int("season") ?: obj.int("seasonNumber") ?: obj.int("season_number") ?: continue
+            val poster = obj.string("poster") ?: obj.string("posterUrl") ?: continue
+            if (sNum > 0) map[sNum] = poster
+        }
+        return map
     }
 
     private fun JsonObject.string(name: String): String? {

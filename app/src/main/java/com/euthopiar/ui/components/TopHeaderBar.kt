@@ -349,7 +349,6 @@ fun TopHeaderBar(
     val density = LocalDensity.current
     val profileManager = remember { com.euthopiar.data.profile.ProfileManager.getInstance(context) }
     val activeProfile by profileManager.activeProfile.collectAsState()
-    var showProfileSheet by remember { mutableStateOf(false) }
     val isIgnitionActive by AppLaunchCoordinator.isIgnitionActive.collectAsState()
     val isHeaderRevealReady by AppLaunchCoordinator.isHeaderRevealReady.collectAsState()
 
@@ -462,60 +461,8 @@ fun TopHeaderBar(
                         )
                     }
                 }
-
-                val headerEntitlements = com.euthopiar.data.gifts.LocalEntitlements.current
-                val hasCollectorLook = (activeProfile.avatarId.startsWith("gift:") &&
-                    headerEntitlements.hasCosmetic(com.euthopiar.core.gifts.CosmeticSlot.AVATAR_PRESET, activeProfile.avatarId)) ||
-                    (activeProfile.equippedPixelBannerKey()?.let { key ->
-                        headerEntitlements.hasCosmetic(com.euthopiar.core.gifts.CosmeticSlot.PIXEL_BANNER, key)
-                    } == true)
-
-                HeaderGlassActionButton(
-                    onClickLabel = "Profile: ${activeProfile.name}",
-                    onClick = { showProfileSheet = true },
-                    floatingOverArtwork = isButtonsFloatingOverArtwork,
-                    hazeState = hazeState,
-                    isAmoled = isAmoled,
-                    reduceMotion = reduceMotion,
-                    innerPadding = Dimens.spacing2
-                ) { pressProgress ->
-                    val innerAvatarSize = EuthopiarHeaderTokens.ActionButtonSize - Dimens.spacing4
-                    com.euthopiar.ui.profile.ProfileAvatarImage(
-                        avatarId = activeProfile.avatarId,
-                        size = innerAvatarSize,
-                        modifier = Modifier
-                            .size(innerAvatarSize)
-                            .aspectRatio(1f)
-                            .liquidButtonIconMotion(
-                                pressProgress = pressProgress,
-                                scaleBoost = 0.05f,
-                                reduceMotion = reduceMotion
-                            ),
-                        borderColor = if (hasCollectorLook) GoldAccent.copy(alpha = 0.72f) else Color.Transparent,
-                        borderWidth = if (hasCollectorLook) 1.25.dp else 0.dp,
-                        contentDescription = "Profile: ${activeProfile.name}"
-                    )
-                }
             }
         }
-    }
-
-    var showProfileManagement by remember { mutableStateOf(false) }
-
-    if (showProfileSheet) {
-        com.euthopiar.ui.profile.QuickProfileSwitcherDialog(
-            onDismissRequest = { showProfileSheet = false },
-            onManageProfilesClick = {
-                showProfileSheet = false
-                showProfileManagement = true
-            }
-        )
-    }
-
-    if (showProfileManagement) {
-        com.euthopiar.ui.profile.ProfileManagementSheet(
-            onDismiss = { showProfileManagement = false }
-        )
     }
 }
 
@@ -538,6 +485,7 @@ fun HeaderGlassActionButton(
     cornerRadius: Dp = EuthopiarHeaderTokens.ActionButtonCornerRadius,
     size: Dp = EuthopiarHeaderTokens.ActionButtonSize,
     innerPadding: Dp = 0.dp,
+    scrollDockFraction: Float? = null,
     content: @Composable BoxScope.(Float) -> Unit
 ) {
     val pressState = rememberLiquidPressState()
@@ -545,11 +493,27 @@ fun HeaderGlassActionButton(
         isPressed = pressState.isPressed,
         enabled = enabled
     )
+    val clampedDock = scrollDockFraction?.coerceIn(0f, 1f)
+    val resolvedElevation = if (clampedDock != null) {
+        EuthopiarHeaderTokens.ActionButtonElevationAlpha +
+            (0.05f - EuthopiarHeaderTokens.ActionButtonElevationAlpha) * clampedDock
+    } else if (floatingOverArtwork) {
+        EuthopiarHeaderTokens.ActionButtonElevationAlpha
+    } else {
+        0.05f
+    }
+    val resolvedCustomFill = clampedDock?.let { frac ->
+        lerp(
+            EuthopiarGlassTokens.appleDarkFillColor(EuthopiarGlassTokens.AppleHazeMaterial.ULTRA_THIN, isAmoled),
+            EuthopiarGlassTokens.appleDarkFillColor(EuthopiarGlassTokens.AppleHazeMaterial.THIN, isAmoled),
+            frac
+        )
+    }
 
     val buttonSurface = Modifier
         .glassElevationShadow(
             cornerRadius = cornerRadius,
-            elevationAlpha = if (floatingOverArtwork) EuthopiarHeaderTokens.ActionButtonElevationAlpha else 0.05f
+            elevationAlpha = resolvedElevation
         )
         .adaptiveGlassSurface(
             shape = shape,
@@ -563,7 +527,8 @@ fun HeaderGlassActionButton(
             pressProgress = pressProgress,
             isAmoled = isAmoled,
             touchPointNormalized = pressState.touchNormalized,
-            pressState = pressState
+            pressState = pressState,
+            customFillColor = resolvedCustomFill
         )
 
     Box(

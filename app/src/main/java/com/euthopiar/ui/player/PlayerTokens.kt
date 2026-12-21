@@ -152,6 +152,7 @@ object PlayerTokens {
     val IconHeader: Dp = Dimens.iconM
     val IconBackArrow: Dp = 22.dp
     val IconSeekButton: Dp = 24.dp
+    val IconEpisodeNav: Dp = 18.dp
     val IconPlayPause: Dp = Dimens.iconXL
     val IconPill: Dp = Dimens.iconS
     val IconRow: Dp = Dimens.iconM
@@ -160,6 +161,8 @@ object PlayerTokens {
     val SizeHeaderButton: Dp = 44.dp
     val SizeSeekButtonLandscape: Dp = Dimens.spacing56
     val SizeSeekButtonPortrait: Dp = Dimens.spacing48
+    val SizeEpisodeNavLandscape: Dp = 40.dp
+    val SizeEpisodeNavPortrait: Dp = 36.dp
     val SizePlayPauseLandscape: Dp = 76.dp
     val SizePlayPausePortrait: Dp = 68.dp
     val SizeExpanderCircle: Dp = Dimens.spacing32

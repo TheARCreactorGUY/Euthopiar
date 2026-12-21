@@ -159,6 +159,7 @@ import com.euthopiar.ui.theme.EuthopiarRadii
 import com.euthopiar.ui.theme.GoldAccent
 import com.euthopiar.ui.theme.LocalAmoledMode
 import com.euthopiar.ui.theme.LocalGlassStyle
+import com.euthopiar.ui.theme.LocalHapticFeedbackEnabled
 import com.euthopiar.ui.theme.LocalReduceMotion
 import com.euthopiar.ui.theme.Motion
 import com.euthopiar.ui.theme.ShapeCard
@@ -1574,6 +1575,7 @@ private fun OnboardingPage2Profile(
 
     val fieldsSection: @Composable () -> Unit = {
         val toggleView = LocalView.current
+        val hapticsEnabled = LocalHapticFeedbackEnabled.current
         Column(modifier = Modifier.fillMaxWidth()) {
             // Profile Name Input Field
             Row(
@@ -1905,7 +1907,7 @@ private fun OnboardingPage2Profile(
                     .pressable(
                         scaleDown = 0.98f,
                         onClick = {
-                            toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            if (hapticsEnabled) toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                             val next = !isKids
                             onKidsChange(next)
                             onRoleChange(if (next) ProfileType.KIDS else ProfileType.STANDARD)
@@ -1941,7 +1943,7 @@ private fun OnboardingPage2Profile(
                 ProfileGlassToggle(
                     checked = isKids,
                     onCheckedChange = { checked ->
-                        toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        if (hapticsEnabled) toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                         onKidsChange(checked)
                         onRoleChange(if (checked) ProfileType.KIDS else ProfileType.STANDARD)
                     },
@@ -1962,7 +1964,7 @@ private fun OnboardingPage2Profile(
                     .pressable(
                         scaleDown = 0.98f,
                         onClick = {
-                            toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            if (hapticsEnabled) toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                             if (!isPinSet) {
                                 showPinCreator = true
                             } else {
@@ -2000,7 +2002,7 @@ private fun OnboardingPage2Profile(
                 ProfileGlassToggle(
                     checked = isPinSet,
                     onCheckedChange = { checked ->
-                        toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        if (hapticsEnabled) toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                         if (checked) {
                             showPinCreator = true
                         } else {
@@ -3131,6 +3133,7 @@ private fun OnboardingPlaybackToggleRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val toggleView = LocalView.current
+        val hapticsEnabled = LocalHapticFeedbackEnabled.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3139,7 +3142,7 @@ private fun OnboardingPlaybackToggleRow(
             .pressable(
                 scaleDown = 0.98f,
                 onClick = {
-                    toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    if (hapticsEnabled) toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onCheckedChange(!checked)
                 },
             )
@@ -3173,7 +3176,7 @@ private fun OnboardingPlaybackToggleRow(
         ProfileGlassToggle(
             checked = checked,
             onCheckedChange = { next ->
-                toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                if (hapticsEnabled) toggleView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 onCheckedChange(next)
             },
         )
@@ -3501,6 +3504,7 @@ private fun OnboardingLivePreviewCard(
             // Interactive Mini Bottom Navigation Bar reflecting Liquid vs Frosted styling
             var activePreviewTab by remember { mutableIntStateOf(0) }
             val miniNavView = LocalView.current
+            val miniNavHapticsEnabled = LocalHapticFeedbackEnabled.current
             val previewTabs = listOf(
                 EuthopiarIcons.Home.outlined to stringResource(R.string.onboarding_preview_tab_home),
                 EuthopiarIcons.Search.outlined to stringResource(R.string.onboarding_preview_tab_search),
@@ -3605,7 +3609,7 @@ private fun OnboardingLivePreviewCard(
                                         indication = null,
                                         interactionSource = remember { MutableInteractionSource() },
                                     ) {
-                                        miniNavView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                                        if (miniNavHapticsEnabled) miniNavView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                                         activePreviewTab = index
                                     }
                                     .padding(horizontal = Dimens.spacing4),

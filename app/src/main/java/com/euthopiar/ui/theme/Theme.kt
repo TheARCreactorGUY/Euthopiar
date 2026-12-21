@@ -10,7 +10,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.euthopiar.data.preferences.GlassStyle
@@ -109,6 +112,25 @@ fun EuthopiarTheme(
         }
     }.collectAsState(initial = GlassStyle.LIQUID)
 
+    val preferenceHapticsEnabled by remember(context) {
+        try {
+            PreferencesRepository.getInstance(context.applicationContext).hapticFeedbackEnabled
+        } catch (_: Exception) {
+            flowOf(true)
+        }
+    }.collectAsState(initial = true)
+
+    val platformHaptics = LocalHapticFeedback.current
+    val effectiveHaptics = remember(preferenceHapticsEnabled, platformHaptics) {
+        if (preferenceHapticsEnabled) {
+            platformHaptics
+        } else {
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+            }
+        }
+    }
+
     val isAmoled = amoled ?: preferenceAmoled
     val colorScheme = if (isAmoled) DarkColorScheme.toAmoled() else DarkColorScheme
 
@@ -148,6 +170,8 @@ fun EuthopiarTheme(
         LocalAmoledMode provides isAmoled,
         LocalUiBlurEnabled provides preferenceUiBlur,
         LocalGlassStyle provides preferenceGlassStyle,
+        LocalHapticFeedbackEnabled provides preferenceHapticsEnabled,
+        LocalHapticFeedback provides effectiveHaptics,
         LocalAppSurfaces provides surfaces
     ) {
         MaterialTheme(

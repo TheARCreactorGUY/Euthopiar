@@ -111,6 +111,9 @@ fun PlaybackSettingsPage(
     val hardwareAccel by viewModel.hardwareAcceleration.collectAsState()
     val smartFailover by viewModel.smartFailover.collectAsState()
     val audioPassthrough by viewModel.audioPassthrough.collectAsState()
+    val audioDecoderMode by viewModel.audioDecoderMode.collectAsState()
+    val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsState()
+    val preferredSubtitleLanguage by viewModel.preferredSubtitleLanguage.collectAsState()
     val p2pStreamsEnabled by viewModel.p2pStreamsEnabled.collectAsState()
 
     var showResetDialog by remember { mutableStateOf(false) }
@@ -123,6 +126,25 @@ fun PlaybackSettingsPage(
             PopoverOption("720p", "720p HD", "Balanced for data saving"),
             PopoverOption("480p", "480p SD", "Low bandwidth on mobile")
         )
+    }
+
+    val audioDecoderOptions = remember { com.euthopiar.ui.player.AudioDecoderMode.entries }
+
+    val preferredAudioOptions = remember {
+        com.euthopiar.ui.player.PlaybackLanguageOptions.audioLanguages.map { (code, label) ->
+            PopoverOption(code, label, if (code == "auto") "Use stream default track" else "Prefer $label audio when available")
+        }
+    }
+
+    val preferredSubtitleOptions = remember {
+        com.euthopiar.ui.player.PlaybackLanguageOptions.subtitleLanguages.map { (code, label) ->
+            val desc = when (code) {
+                "off" -> "Keep subtitles off unless manually turned on"
+                "auto" -> "Use stream default subtitle track"
+                else -> "Prefer $label subtitles; stay off if unavailable"
+            }
+            PopoverOption(code, label, desc)
+        }
     }
 
     val seekOptions = remember {
@@ -300,6 +322,65 @@ fun PlaybackSettingsPage(
             checked = audioPassthrough,
             onCheckedChange = { viewModel.setAudioPassthrough(it) },
             hazeState = hazeState
+        )
+
+        // 5b. Audio Decoder Engine Row (Auto / System / FFmpeg)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    drawLine(
+                        color = SettingsTokens.HairlineDivider,
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = SettingsTokens.HairlineWidth.toPx()
+                    )
+                }
+                .padding(vertical = 15.dp)
+        ) {
+            Text(
+                text = "Audio decoder",
+                style = TextStyle(
+                    fontFamily = AppFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    color = SettingsTokens.TextWhite96
+                )
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "FFmpeg decodes AC3, EAC3, DTS, TrueHD & multi-channel tracks",
+                style = TextStyle(
+                    fontFamily = AppFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 12.sp,
+                    color = SettingsTokens.TextWhite54
+                )
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            MonochromeSegmentedPillRow(
+                options = audioDecoderOptions,
+                selected = audioDecoderMode,
+                onSelected = { viewModel.setAudioDecoderMode(it) },
+                hazeState = hazeState,
+                labelProvider = { it.label }
+            )
+        }
+
+        // 5c. Default Audio Language Row
+        OpenSettingsRow(
+            title = "Default audio language",
+            subtitle = "Preferred audio track when multiple languages exist",
+            trailingContent = {
+                FrostedGlassDropdown(
+                    options = preferredAudioOptions,
+                    selected = preferredAudioLanguage,
+                    onSelected = { viewModel.setPreferredAudioLanguage(it) },
+                    hazeState = hazeState,
+                    popoverWidth = 240.dp
+                )
+            }
         )
 
         // 6. Allow P2P Torrent Streams Row
@@ -725,6 +806,21 @@ fun PlaybackSettingsPage(
             checked = externalSubtitlesEnabled,
             onCheckedChange = { viewModel.setExternalSubtitlesEnabled(it) },
             hazeState = hazeState
+        )
+
+        // 10. Default Subtitle Language Row
+        OpenSettingsRow(
+            title = "Default subtitle language",
+            subtitle = "Preferred subtitle language (stays off if unavailable)",
+            trailingContent = {
+                FrostedGlassDropdown(
+                    options = preferredSubtitleOptions,
+                    selected = preferredSubtitleLanguage,
+                    onSelected = { viewModel.setPreferredSubtitleLanguage(it) },
+                    hazeState = hazeState,
+                    popoverWidth = 240.dp
+                )
+            }
         )
 
         // Bottom "Reset playback defaults" pill

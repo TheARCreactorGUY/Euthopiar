@@ -14,7 +14,7 @@
 
 <br/><br/>
 
-[![Latest Release](https://img.shields.io/badge/Release-v1.9.2-E50914?style=for-the-badge&logo=github&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Release-v1.9.5-E50914?style=for-the-badge&logo=github&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 [![Platform](https://img.shields.io/badge/Android-Available-3DDC84?style=for-the-badge&logo=android&logoColor=3DDC84&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 [![Android TV](https://img.shields.io/badge/Android%20TV-Available-0A84FF?style=for-the-badge&logo=androidtv&logoColor=0A84FF&labelColor=141414)](https://github.com/TheARCreactorGUY/EuthopiarTV)
 [![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=7F52FF&labelColor=141414)](https://kotlinlang.org/)
@@ -29,7 +29,7 @@
 
 <br/><br/>
 
-[![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-v1.9.2-E50914?style=for-the-badge&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
+[![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-v1.9.5-E50914?style=for-the-badge&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 [![All Releases](https://img.shields.io/badge/📦%20%20ALL%20RELEASES-Browse-24292F?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
 [![Support](https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00&labelColor=141414)](https://buymeacoffee.com/TheARCreactorGUY)
@@ -164,7 +164,7 @@ Euthopiar's modular engine keeps metadata and stream sources cleanly separated v
 
 <div align="center">
 
-[![Download Latest](https://img.shields.io/badge/⬇%20%20GET%20v1.9.2-Latest%20APK-E50914?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
+[![Download Latest](https://img.shields.io/badge/⬇%20%20GET%20v1.9.5-Latest%20APK-E50914?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 
 </div>
 
@@ -174,7 +174,7 @@ Euthopiar's modular engine keeps metadata and stream sources cleanly separated v
 
 | Platform | Status | Download |
 |---|---|---|
-| 📱 **Android Mobile & Tablet** | ✅ **Live (`v1.9.2`)** | **[Get Mobile Release](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)** |
+| 📱 **Android Mobile & Tablet** | ✅ **Live (`v1.9.5`)** | **[Get Mobile Release](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)** |
 | 📺 **Android TV / Google TV** | ✅ **Live (`v0.5.2-Beta`)** | **[Get TV Release](https://github.com/TheARCreactorGUY/EuthopiarTV/releases/latest)** · [TV Repo](https://github.com/TheARCreactorGUY/EuthopiarTV) |
 
 <br/>
@@ -278,11 +278,20 @@ Euthopiar is **free and open source**, with zero ads or paywalled streaming feat
 
 <br/><br/>
 
-<a href="https://buymeacoffee.com/TheARCreactorGUY"><img src="screenshots/bmc-qr.png" width="190" alt="Buy Me A Coffee QR code"/></a>
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X6W22CJH5X)
+
+<br/><br/>
+
+<table>
+<tr>
+<td align="center"><a href="https://buymeacoffee.com/TheARCreactorGUY"><img src="screenshots/bmc-qr.png" width="180" alt="Buy Me A Coffee QR code"/></a><br/><sub><b>Buy Me a Coffee</b></sub></td>
+<td align="center"><a href="https://ko-fi.com/X6W22CJH5X"><img src="screenshots/kofi-qr.png" width="180" alt="Ko-fi QR code"/></a><br/><sub><b>Ko-fi</b></sub></td>
+</tr>
+</table>
 
 <br/>
 
-<sub>Scan the Buy Me a Coffee QR code or pick your preferred platform above.</sub>
+<sub>Scan either QR code or pick your preferred platform above.</sub>
 
 </div>
 

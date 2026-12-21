@@ -17,7 +17,15 @@ val JetBrainsSansFontFamily = FontFamily(
     Font(R.font.jetbrains_sans_bold, FontWeight.Bold)
 )
 
+val OswaldFontFamily = FontFamily(
+    Font(R.font.oswald_regular, FontWeight.Normal),
+    Font(R.font.oswald_medium, FontWeight.Medium),
+    Font(R.font.oswald_semibold, FontWeight.SemiBold),
+    Font(R.font.oswald_bold, FontWeight.Bold)
+)
+
 val AppFontFamily = JetBrainsSansFontFamily
+val AppSmallFontFamily = OswaldFontFamily
 
 object AppTypography {
     val displayHero = TextStyle(
@@ -73,39 +81,44 @@ object AppTypography {
         color = TextSecondary
     )
     val labelLarge = TextStyle(
-        fontFamily = AppFontFamily,
+        fontFamily = AppSmallFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 18.sp,
+        letterSpacing = 0.15.sp,
         color = TextPrimary
     )
     val labelMedium = TextStyle(
-        fontFamily = AppFontFamily,
+        fontFamily = AppSmallFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
+        letterSpacing = 0.2.sp,
         color = TextSecondary
     )
     val labelSmall = TextStyle(
-        fontFamily = AppFontFamily,
+        fontFamily = AppSmallFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
+        letterSpacing = 0.25.sp,
         color = TextTertiary
     )
     val timeLabel = TextStyle(
-        fontFamily = AppFontFamily,
+        fontFamily = AppSmallFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
+        letterSpacing = 0.2.sp,
         fontFeatureSettings = "tnum",
         color = TextPrimary
     )
     val badge = TextStyle(
-        fontFamily = AppFontFamily,
+        fontFamily = AppSmallFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
         lineHeight = 14.sp,
+        letterSpacing = 0.25.sp,
         fontFeatureSettings = "tnum",
         color = TextSecondary
     )
@@ -118,10 +131,11 @@ object AppTypography {
         color = Color.Unspecified
     )
     val bodySmall = TextStyle(
-        fontFamily = AppFontFamily,
+        fontFamily = AppSmallFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
+        letterSpacing = 0.2.sp,
         color = TextSecondary
     )
 }

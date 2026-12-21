@@ -182,7 +182,9 @@ fun HomeScreen(
         }
     }
 
-    // Home Donation Reminder Evaluation (New Install first content load, Post-App Update, 24-Hour Cooldown)
+    // Home Donation Reminder Evaluation (New Install first content load, Post-App Update, 6-Hour Cooldown)
+    // Automatically suppressed for active supporters.
+    val donationGiftManager = remember(context) { com.euthopiar.data.gifts.GiftManager.getInstance(context) }
     var donationEvaluatedThisSession by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiState) {
@@ -205,6 +207,20 @@ fun HomeScreen(
             checksRemaining--
         }
 
+        // Suppress if user is already an active supporter
+        val isActiveSupporter = donationGiftManager.entitlements.value.hasAnyCosmetics ||
+            donationGiftManager.grants.value.any {
+                it.categoryEnum == com.euthopiar.core.gifts.GiftCategory.SUPPORTER &&
+                    it.statusEnum != com.euthopiar.core.gifts.GiftStatus.REVOKED
+            }
+        if (isActiveSupporter) {
+            if (lastSavedVersion != currentVersion) {
+                preferencesRepository.setLastAppVersion(currentVersion)
+            }
+            donationEvaluatedThisSession = true
+            return@LaunchedEffect
+        }
+
         // Suppress if an app update is checking or available, or an action sheet is active
         val isUpdateActive = updateState is UpdateCheckState.Checking ||
             updateState is UpdateCheckState.UpdateAvailable ||
@@ -220,7 +236,7 @@ fun HomeScreen(
         // Trigger conditions:
         // 1. New installers after onboarding and content loaded for the first time (lastPrompt == 0L)
         // 2. After application update (lastSavedVersion is set and differs from currentVersion)
-        // 3. 24-hour recurring cooldown expired
+        // 3. 6-hour recurring cooldown expired
         // 4. System clock skew recovery
         val isNewInstallFirstContent = (lastPrompt == 0L)
         val isPostAppUpdate = (lastSavedVersion.isNotBlank() && lastSavedVersion != currentVersion)
@@ -341,6 +357,10 @@ fun HomeScreen(
             val unopenedGiftsCount by giftManager.unopenedGiftsCount.collectAsState()
             val needsHomeHaze = liquidBackdropController == null ||
                 quickActionItem != null ||
+                addToPlaylistMedia != null ||
+                watchlistSheetMedia != null ||
+                showUpdateDialog ||
+                showDonationDialog ||
                 updateState is UpdateCheckState.UpdateAvailable ||
                 (onOpenGiftBox != null && unopenedGiftsCount > 0)
             Box(
