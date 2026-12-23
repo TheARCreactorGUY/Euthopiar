@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.euthopiar.core.model.ContentRegionPreset
 import com.euthopiar.data.preferences.*
 import com.euthopiar.ui.longpress.LongPressSheetStyle
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class AppearanceSettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -58,6 +60,18 @@ class AppearanceSettingsViewModel(application: Application) : AndroidViewModel(a
     private val _episodeLayoutStyle = kotlinx.coroutines.flow.MutableStateFlow(EpisodeLayoutStyle.HORIZONTAL)
     val episodeLayoutStyle: StateFlow<EpisodeLayoutStyle> = _episodeLayoutStyle
 
+    private val _appIconId = kotlinx.coroutines.flow.MutableStateFlow(
+        com.euthopiar.data.icons.AppIconManager.getActiveIconId(application)
+    )
+    val appIconId: StateFlow<String> = _appIconId
+
+    val typographyState: StateFlow<TypographyPreferencesState> = prefs.typographyState
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = AppFontManager.readSyncState(application)
+        )
+
     init {
         viewModelScope.launch {
             prefs.contentRegionPresets.collect { presets ->
@@ -103,6 +117,12 @@ class AppearanceSettingsViewModel(application: Application) : AndroidViewModel(a
         }
         viewModelScope.launch {
             prefs.episodeLayoutStyle.collect { _episodeLayoutStyle.value = it }
+        }
+        viewModelScope.launch {
+            prefs.appIconId.collect { savedId ->
+                _appIconId.value = com.euthopiar.data.icons.AppIconManager.getActiveIconId(getApplication())
+                    .ifBlank { savedId }
+            }
         }
     }
 
@@ -180,10 +200,6 @@ class AppearanceSettingsViewModel(application: Application) : AndroidViewModel(a
         _glassStyle.value = style
         viewModelScope.launch {
             prefs.setGlassStyle(style)
-            if (style == GlassStyle.LIQUID && !_uiBlurEnabled.value) {
-                _uiBlurEnabled.value = true
-                prefs.setUiBlurEnabled(true)
-            }
         }
     }
 
@@ -195,6 +211,17 @@ class AppearanceSettingsViewModel(application: Application) : AndroidViewModel(a
     fun setEpisodeLayoutStyle(style: EpisodeLayoutStyle) {
         _episodeLayoutStyle.value = style
         viewModelScope.launch { prefs.setEpisodeLayoutStyle(style) }
+    }
+
+    fun selectAppIcon(iconId: String, entitlements: com.euthopiar.core.gifts.EntitlementSnapshot): Boolean {
+        val option = com.euthopiar.data.icons.AppIconManager.findById(iconId) ?: return false
+        if (!com.euthopiar.data.icons.AppIconManager.isUnlocked(option, entitlements)) return false
+        val applied = com.euthopiar.data.icons.AppIconManager.applyAppIcon(getApplication(), option.id)
+        if (applied) {
+            _appIconId.value = option.id
+            viewModelScope.launch { prefs.setAppIconId(option.id) }
+        }
+        return applied
     }
 
     fun resetDefaults() {
@@ -211,5 +238,6 @@ class AppearanceSettingsViewModel(application: Application) : AndroidViewModel(a
         setReduceMotion(false)
         setHapticFeedbackEnabled(true)
         setAmoledMode(true)
+        selectAppIcon(com.euthopiar.data.icons.AppIconManager.DEFAULT_ICON_ID, com.euthopiar.core.gifts.EntitlementSnapshot.EMPTY)
     }
 }

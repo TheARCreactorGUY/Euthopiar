@@ -27,8 +27,15 @@ import okio.Path.Companion.toOkioPath
 import java.util.concurrent.TimeUnit
 
 class EuthopiarApp : Application(), SingletonImageLoader.Factory {
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     override fun onCreate() {
         super.onCreate()
+        // Disable Compose Foundation 1.10.0 experimental ToolbarRequester context-menu path
+        // to prevent IllegalStateException("ToolbarRequester is not initialized.") during
+        // BasicTextField gesture cancellation / disposal (uses stable legacy TextToolbar).
+        try {
+            androidx.compose.foundation.ComposeFoundationFlags.isNewContextMenuEnabled = false
+        } catch (_: Throwable) {}
         val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (isDebuggable) {
             com.euthopiar.core.network.VaultCallTelemetry.enabled = true
@@ -102,6 +109,10 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
 
             try {
                 com.euthopiar.data.tv.TvCompanionManager.getInstance(this@EuthopiarApp)
+            } catch (_: Exception) {}
+
+            try {
+                com.euthopiar.data.badges.StreamBadgeManager.getInstance(this@EuthopiarApp).warmUp()
             } catch (_: Exception) {}
 
             try {

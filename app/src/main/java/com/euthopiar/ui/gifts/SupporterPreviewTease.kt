@@ -166,14 +166,14 @@ fun SupporterCosmeticsPreviewCard(
                 priceTag = SupporterConfig.TIER_SUPPORTER_PLUS_PRICE_TAG,
                 title = "Supporter Plus",
                 hint = "Pick yours",
-                desc = "Hand-pick 7 Premium Cosmetics forever",
+                desc = "Hand-pick 4 avatars, 3 scenes & 2 app icons forever",
             ),
             SupporterTierOption(
                 id = "tier1",
                 priceTag = SupporterConfig.TIER_SUPPORTER_PRICE_TAG,
                 title = "Supporter",
                 hint = null,
-                desc = "Random drop: 3 Premium Cosmetics forever",
+                desc = "Random drop: 2 avatars, 1 scene & 1 app icon forever",
             ),
         )
     }
@@ -795,6 +795,84 @@ fun SupporterCosmeticsPreviewCard(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // 4b. Premium App Icons Tease Strip (5 Vault-only colored liquid-glass launcher icons)
+        Spacer(modifier = Modifier.height(22.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "App icons",
+                style = TextStyle(
+                    fontFamily = AppFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.5.sp,
+                    letterSpacing = (-0.2).sp,
+                    color = Color.White,
+                ),
+            )
+            Text(
+                text = "${com.euthopiar.data.icons.AppIconManager.premiumIcons.size} Vault editions",
+                style = AppGlassTypography.caption.tabularNumbers().copy(
+                    fontSize = 11.sp,
+                    color = EuthopiarColors.TextWhite54,
+                ),
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        androidx.compose.foundation.lazy.LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(
+                count = com.euthopiar.data.icons.AppIconManager.premiumIcons.size,
+                key = { idx -> com.euthopiar.data.icons.AppIconManager.premiumIcons[idx].id },
+            ) { idx ->
+                val icon = com.euthopiar.data.icons.AppIconManager.premiumIcons[idx]
+                val sqShape = RoundedCornerShape(16.dp)
+                Column(
+                    modifier = Modifier.width(64.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(62.dp)
+                            .clip(sqShape)
+                            .background(Color(0xFF0E1015))
+                            .border(0.8.dp, icon.accentColor.copy(alpha = 0.48f), sqShape)
+                            .pressable(
+                                scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                role = Role.Button,
+                                onClickLabel = "${icon.label} app icon preview",
+                                onClick = {
+                                    try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
+                                    onActiveSceneAccentChange?.invoke(icon.accentColor)
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.euthopiar.ui.icons.AppIconArtwork(
+                            icon = icon,
+                            contentDescription = icon.label,
+                            usePreviewTeaser = true,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        text = icon.label.substringBefore(" "),
+                        style = AppGlassTypography.caption.copy(
+                            fontSize = 10.sp,
+                            color = EuthopiarColors.TextWhite72,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

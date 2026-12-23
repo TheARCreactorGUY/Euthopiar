@@ -179,6 +179,9 @@ class MainActivity : ComponentActivity() {
             try {
                 com.euthopiar.data.sync.MediaSyncManager.getInstance(applicationContext).syncAll()
             } catch (_: Exception) {}
+            try {
+                com.euthopiar.data.telemetry.FeedbackInboxManager.checkForRepliesAsync(applicationContext)
+            } catch (_: Exception) {}
         }
         setContent {
             val preferencesRepository = remember { PreferencesRepository.getInstance(applicationContext) }
@@ -260,6 +263,7 @@ class MainActivity : ComponentActivity() {
                 delay(250L)
             }
             com.euthopiar.data.sync.supabase.SupabaseSyncManager.getInstance(applicationContext).syncAll()
+            com.euthopiar.data.telemetry.FeedbackInboxManager.checkForRepliesAsync(applicationContext)
         }
     }
 

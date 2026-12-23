@@ -138,7 +138,12 @@ data class ServerSourceOption(
     val sourceType: String? = null,
     val technicalTags: List<String> = emptyList(),
     val languageBadge: String? = null,
-    val description: String? = null
+    val description: String? = null,
+    val isCloudStream: Boolean = false,
+    val audioLanguages: List<String> = emptyList(),
+    val isMultiAudio: Boolean = false,
+    val matchedBadges: List<com.euthopiar.core.streams.MatchedStreamBadge> = emptyList(),
+    val badgeCoveredSlots: Set<com.euthopiar.core.streams.StreamBadgeSlot> = emptySet(),
 )
 
 data class VideoQualityOption(
@@ -268,7 +273,11 @@ data class PlayerUiState(
     val logoUrl: String? = null,
     val genres: List<String> = emptyList(),
     val rating: String? = null,
-    val contentRating: String? = null
+    val contentRating: String? = null,
+    val pendingCloudStreamWarning: ServerSourceOption? = null,
+    val preferredAudioLanguageCode: String = "en",
+    val preferredQualityLabel: String = "Auto",
+    val onlyCloudStreamsFound: Boolean = false
 )
 
 data class MediaFormatInfo(
@@ -403,6 +412,9 @@ class PlayerViewModel(
     private var lastReportedTracks: Tracks? = null
     private val failedServerIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val failedAudioTrackIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val probedHlsAudioUrls = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val inFlightLatencyUrls = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private var hasManualAudioTrackSelection: Boolean = false
     private var pendingSeekTargetMs: Long? = null
     private var seekDebounceJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -510,6 +522,26 @@ class PlayerViewModel(
                 sortPrefHeight = qualityPreferenceHeight(q)
             }
         }
+        viewModelScope.launch {
+            com.euthopiar.data.badges.StreamBadgeManager.getInstance(getApplication())
+                .activeRuleset
+                .collect { ruleset ->
+                    val currentServers = _uiState.value.availableServers
+                    if (currentServers.isEmpty()) return@collect
+                    val restamped = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                        currentServers.map { stampStreamBadges(it, ruleset) }
+                    }
+                    _uiState.update { state ->
+                        val updatedSelected = state.selectedServer?.let { sel ->
+                            restamped.firstOrNull { it.id == sel.id } ?: stampStreamBadges(sel, ruleset)
+                        }
+                        state.copy(
+                            availableServers = restamped,
+                            selectedServer = updatedSelected,
+                        )
+                    }
+                }
+        }
     }
 
     private fun registerNetworkCallback() {
@@ -572,6 +604,7 @@ class PlayerViewModel(
         viewModelScope.launch {
             preferencesRepository.defaultQuality.collect { q ->
                 userDefaultQuality = q
+                _uiState.update { it.copy(preferredQualityLabel = q) }
             }
         }
         viewModelScope.launch {
@@ -582,9 +615,10 @@ class PlayerViewModel(
         }
         viewModelScope.launch {
             preferencesRepository.preferredAudioLanguage.collect { code ->
-                if (userPreferredAudioLanguage == null) {
+                if (!hasManualAudioTrackSelection) {
                     userPreferredAudioLanguage = code.takeIf { it != "auto" }
                 }
+                _uiState.update { it.copy(preferredAudioLanguageCode = code) }
                 applyPreferredTrackLanguages()
             }
         }
@@ -711,9 +745,10 @@ class PlayerViewModel(
         val initialPrefSubLang = kotlinx.coroutines.runBlocking {
             try { preferencesRepository.preferredSubtitleLanguage.first() } catch (_: Throwable) { "en" }
         }
-        if (userPreferredAudioLanguage == null) {
+        if (!hasManualAudioTrackSelection) {
             userPreferredAudioLanguage = initialPrefAudioLang.takeIf { it != "auto" }
         }
+        _uiState.update { it.copy(preferredAudioLanguageCode = initialPrefAudioLang) }
         userPreferredSubtitleLanguage = initialPrefSubLang
         val audioPassthrough = kotlinx.coroutines.runBlocking {
             try {
@@ -730,16 +765,19 @@ class PlayerViewModel(
             }
         }
 
-        // Clamp buffer size based on user setting and device memory to prevent OOM on lower-RAM devices
+        // Clamp buffer size strictly by app Java heap limit (memoryClass), NOT total system RAM,
+        // so 6GB-12GB phones with a 256MB ART heap cap never allocate 100MB of ExoPlayer byte[] buffers.
         val actManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        val memInfo = ActivityManager.MemoryInfo()
-        actManager?.getMemoryInfo(memInfo)
-        val totalRamMb = (memInfo.totalMem / (1024 * 1024)).toInt()
-        val isHighRam = (actManager?.memoryClass ?: 192) >= 384 || totalRamMb > 4500
-        val maxRamBytes = if (isHighRam) 128 * 1024 * 1024 else 64 * 1024 * 1024
-        val requestedBytes = bufferMb.coerceIn(25, 100) * 1024 * 1024
+        val heapClassMb = actManager?.memoryClass ?: 192
+        val maxRamBytes = when {
+            heapClassMb >= 512 -> 64 * 1024 * 1024
+            heapClassMb >= 384 -> 48 * 1024 * 1024
+            heapClassMb >= 256 -> 32 * 1024 * 1024
+            else -> 20 * 1024 * 1024
+        }
+        val requestedBytes = bufferMb.coerceIn(16, 100) * 1024 * 1024
         val targetBytes = requestedBytes.coerceAtMost(maxRamBytes)
-        val bufferScale = bufferMb.coerceIn(25, 100) / 50f
+        val bufferScale = bufferMb.coerceIn(16, 100) / 50f
         val minBufferMs = (20_000 * bufferScale).toInt().coerceIn(10_000, 45_000)
         val maxBufferMs = (50_000 * bufferScale).toInt().coerceIn(25_000, 100_000)
 
@@ -1065,7 +1103,7 @@ class PlayerViewModel(
                             if (badServer != null && badServer.id !in failedServerIds) {
                                 failedServerIds.add(badServer.id)
                             }
-                            val remaining = _uiState.value.availableServers.filterNot { it.id in failedServerIds }
+                            val remaining = _uiState.value.availableServers.filter { it.id !in failedServerIds && !it.isCloudStream }
                             if (remaining.isNotEmpty()) {
                                 val nextServer = remaining.first()
                                 showToast("Short/notice clip detected (${duration / 1000}s). Switching to ${nextServer.serverName}...")
@@ -1118,7 +1156,7 @@ class PlayerViewModel(
                         if (resumeGuard.clipClass == ClipDurationClass.BOGUS_SHORT) {
                             val badServer = _uiState.value.selectedServer
                             if (badServer != null) failedServerIds.add(badServer.id)
-                            val remaining = _uiState.value.availableServers.filterNot { it.id in failedServerIds }
+                            val remaining = _uiState.value.availableServers.filter { it.id !in failedServerIds && !it.isCloudStream }
                             if (remaining.isNotEmpty()) {
                                 val nextServer = remaining.first()
                                 showToast("Notice/short clip ended — trying ${nextServer.serverName}...")
@@ -1356,7 +1394,7 @@ class PlayerViewModel(
 
                     if (fallback != null) {
                         showToast("Switching to compatible audio track: ${fallback.displayName}...")
-                        selectAudioTrack(fallback)
+                        selectAudioTrack(fallback, isUserExplicit = false)
                         exoPlayer?.prepare()
                         exoPlayer?.play()
                         return
@@ -1456,10 +1494,11 @@ class PlayerViewModel(
                         }
                         val non4kFallback = _uiState.value.availableServers.firstOrNull {
                             it.id !in failedServerIds &&
+                                    !it.isCloudStream &&
                                     !it.resolutionLabel.contains("2160") &&
                                     !it.resolutionLabel.contains("4k", ignoreCase = true)
                         }
-                        val fallback = non4kFallback ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds }
+                        val fallback = non4kFallback ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds && !it.isCloudStream }
                         if (fallback != null) {
                             showToast("Stream exceeds hardware decoder limits. Switching to ${fallback.serverName} (${fallback.resolutionLabel})...")
                             selectServer(fallback, isUserExplicit = false)
@@ -1865,7 +1904,7 @@ class PlayerViewModel(
             failedServerIds.add(currentServer.id)
         }
         val otherServers = _uiState.value.availableServers
-            .filter { it.id !in failedServerIds }
+            .filter { it.id !in failedServerIds && !it.isCloudStream }
             .sortedBy { if (it.healthCategory == ServerHealthCategory.UNWATCHABLE) 1 else 0 }
         if (otherServers.isNotEmpty()) {
             val fallback = otherServers.first()
@@ -2416,7 +2455,7 @@ class PlayerViewModel(
                     streamResult = StreamResult(collectedStreams, collectedSubtitles)
                     val sortedPreloaded = deduplicateAndSortServers(preloadedOptions, hasDebrid = hasDebrid)
                     val prefHeight = qualityPreferenceHeight(preferencesRepository.defaultQuality.firstOrNull() ?: "Auto")
-                    val bestPreloaded = sortedPreloaded.maxByOrNull { scoreServerForInitialAutoPlay(it, hasDebrid, prefHeight) }
+                    val bestPreloaded = pickBestAutoPlayCandidate(sortedPreloaded, hasDebrid, prefHeight)
                     if (bestPreloaded != null) {
                         hasStartedPlayback = true
                         playbackStartTimestampMs = System.currentTimeMillis()
@@ -2426,6 +2465,7 @@ class PlayerViewModel(
                                     isLoading = false,
                                     userError = null,
                                     errorMessage = null,
+                                    onlyCloudStreamsFound = false,
                                     availableServers = sortedPreloaded,
                                     selectedServer = bestPreloaded
                                 )
@@ -2467,10 +2507,11 @@ class PlayerViewModel(
                                     val updatedSelected = updatedList.find { it.id == state.selectedServer?.id }
                                         ?: updatedList.find { computeTransportKey(it.streamSource) == state.selectedServer?.let { s -> computeTransportKey(s.streamSource) } }
                                         ?: state.selectedServer
-                                        ?: option
+                                        ?: option.takeUnless { it.isCloudStream }
                                     state.copy(
                                         availableServers = updatedList,
-                                        selectedServer = updatedSelected
+                                        selectedServer = updatedSelected,
+                                        onlyCloudStreamsFound = if (!option.isCloudStream) false else state.onlyCloudStreamsFound
                                     )
                                 }
                                 rebuildUnifiedQualityOptions()
@@ -2481,10 +2522,10 @@ class PlayerViewModel(
                                     probeServerLatency(option)
                                 }
 
-                                // FAST PLAYBACK: Readiness Window (450ms) & Auto-Start
+                                // FAST PLAYBACK: Readiness Window (450ms) & Auto-Start (never auto-plays cloud download streams)
                                 val curSelected = _uiState.value.selectedServer
                                 val needsStart = !userExplicitServerSelection && (!hasStartedPlayback || _uiState.value.errorMessage != null || _uiState.value.userError != null || (curSelected != null && curSelected.id in failedServerIds))
-                                if (needsStart) {
+                                if (needsStart && !option.isCloudStream) {
                                     val prefQualityStr = preferencesRepository.defaultQuality.firstOrNull() ?: "Auto"
                                     val prefHeight = qualityPreferenceHeight(prefQualityStr)
 
@@ -2495,7 +2536,7 @@ class PlayerViewModel(
                                         hasStartedPlayback = true
                                         playbackStartTimestampMs = System.currentTimeMillis()
                                         withContext(Dispatchers.Main) {
-                                            _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, selectedServer = option) }
+                                            _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, onlyCloudStreamsFound = false, selectedServer = option) }
                                             playStreamSource(option.streamSource, collectedSubtitles, seekToPosition = resumePosition)
                                         }
                                     } else if (!hasStartedPlayback) {
@@ -2506,50 +2547,48 @@ class PlayerViewModel(
                                             fastStartJob = viewModelScope.launch {
                                                 delay(readinessWindowMs)
                                                 if (isActive && !hasStartedPlayback) {
-                                                    hasStartedPlayback = true
-                                                    playbackStartTimestampMs = System.currentTimeMillis()
-                                                    withContext(Dispatchers.Main) {
-                                                        val candidates = _uiState.value.availableServers.filter {
-                                                            it.id !in failedServerIds && it.healthCategory != ServerHealthCategory.UNWATCHABLE
+                                                    val bestServer = pickBestAutoPlayCandidate(_uiState.value.availableServers, hasDebrid, prefHeight)
+                                                    if (bestServer != null) {
+                                                        hasStartedPlayback = true
+                                                        playbackStartTimestampMs = System.currentTimeMillis()
+                                                        withContext(Dispatchers.Main) {
+                                                            _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, onlyCloudStreamsFound = false, selectedServer = bestServer) }
+                                                            playStreamSource(bestServer.streamSource, collectedSubtitles, seekToPosition = resumePosition)
                                                         }
-                                                        val bestServer = candidates.maxByOrNull {
-                                                            scoreServerForInitialAutoPlay(it, hasDebrid, prefHeight)
-                                                        } ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds } ?: option
-
-                                                        _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, selectedServer = bestServer) }
-                                                        playStreamSource(bestServer.streamSource, collectedSubtitles, seekToPosition = resumePosition)
                                                     }
                                                 }
                                             }
                                         }
                                     } else {
                                         // Recovery from failed server
-                                        val candidates = _uiState.value.availableServers.filter {
-                                            it.id !in failedServerIds && it.healthCategory != ServerHealthCategory.UNWATCHABLE
-                                        }
-                                        val bestServer = candidates.maxByOrNull {
-                                            scoreServerForInitialAutoPlay(it, hasDebrid, prefHeight)
-                                        } ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds } ?: option
-                                        playbackStartTimestampMs = System.currentTimeMillis()
-                                        withContext(Dispatchers.Main) {
-                                            _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, selectedServer = bestServer) }
-                                            playStreamSource(bestServer.streamSource, collectedSubtitles, seekToPosition = resumePosition)
+                                        val bestServer = pickBestAutoPlayCandidate(_uiState.value.availableServers, hasDebrid, prefHeight)
+                                        if (bestServer != null) {
+                                            playbackStartTimestampMs = System.currentTimeMillis()
+                                            withContext(Dispatchers.Main) {
+                                                _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, onlyCloudStreamsFound = false, selectedServer = bestServer) }
+                                                playStreamSource(bestServer.streamSource, collectedSubtitles, seekToPosition = resumePosition)
+                                            }
                                         }
                                     }
-                                } else if (hasStartedPlayback && !userExplicitServerSelection && !autoUpgradedOnce && curSelected != null) {
+                                } else if (hasStartedPlayback && !userExplicitServerSelection && !autoUpgradedOnce && curSelected != null && !option.isCloudStream) {
                                     val withinUpgradeWindow = !videoFrameRendered || (System.currentTimeMillis() - playbackStartTimestampMs <= 8_000L)
                                     if (withinUpgradeWindow && option.id !in failedServerIds && option.healthCategory != ServerHealthCategory.UNWATCHABLE) {
-                                        val prefQualityStr = userDefaultQuality
                                         val prefHeight = sortPrefHeight
                                         val curHeight = parseResolutionHeight(curSelected.resolutionLabel.ifBlank { curSelected.streamSource.quality })
                                         val newHeight = parseResolutionHeight(option.resolutionLabel.ifBlank { option.streamSource.quality })
                                         val curMatchesPref = if (prefHeight >= 2160) curHeight >= 2160 else curHeight == prefHeight
                                         val newMatchesPref = if (prefHeight >= 2160) newHeight >= 2160 else newHeight == prefHeight
+                                        val curAudioTier = SmartStreamSelection.resolveAudioMatchTier(curSelected.audioLanguages, curSelected.isMultiAudio, userPreferredAudioLanguage)
+                                        val newAudioTier = SmartStreamSelection.resolveAudioMatchTier(option.audioLanguages, option.isMultiAudio, userPreferredAudioLanguage)
+                                        val audioImproved = userPreferredAudioLanguage?.takeIf { it.isNotBlank() && it != "auto" } != null &&
+                                            curAudioTier in setOf(AudioMatchTier.UNKNOWN, AudioMatchTier.MISMATCH) &&
+                                            newAudioTier in setOf(AudioMatchTier.EXACT, AudioMatchTier.MULTI_EXPLICIT)
                                         val curScore = scoreServerForInitialAutoPlay(curSelected, hasDebrid, prefHeight)
                                         val newScore = scoreServerForInitialAutoPlay(option, hasDebrid, prefHeight)
-                                        // Upgrade if current stream did NOT match user's preferred quality (or had weaker match confidence)
-                                        // and the newly arrived stream matches preferred quality with a significantly better score (+45).
-                                        val shouldUpgrade = (!curMatchesPref && newMatchesPref && newScore >= curScore + 45.0 && option.streamSource.matchScore >= 0.75) ||
+                                        // Upgrade if current stream did NOT match user's preferred quality/audio (or had weaker match confidence)
+                                        // and the newly arrived stream matches preferred quality/audio with a significantly better score (+45).
+                                        val shouldUpgrade = (audioImproved && newScore >= curScore + 45.0 && option.streamSource.matchScore >= 0.70) ||
+                                                (!curMatchesPref && newMatchesPref && newScore >= curScore + 45.0 && option.streamSource.matchScore >= 0.75) ||
                                                 (curSelected.streamSource.matchScore < 0.80 && option.streamSource.matchScore >= 0.80 && newScore >= curScore + 60.0)
                                         if (shouldUpgrade) {
                                             autoUpgradedOnce = true
@@ -2639,7 +2678,7 @@ class PlayerViewModel(
                     streamResult = StreamResult(collectedStreams, collectedSubtitles)
                     val sortedPreloaded = deduplicateAndSortServers(preloadedOptions, hasDebrid = hasDebrid)
                     val prefHeight = qualityPreferenceHeight(preferencesRepository.defaultQuality.firstOrNull() ?: "Auto")
-                    val bestPreloaded = sortedPreloaded.maxByOrNull { scoreServerForInitialAutoPlay(it, hasDebrid, prefHeight) }
+                    val bestPreloaded = pickBestAutoPlayCandidate(sortedPreloaded, hasDebrid, prefHeight)
                     if (bestPreloaded != null) {
                         hasStartedPlayback = true
                         playbackStartTimestampMs = System.currentTimeMillis()
@@ -2696,11 +2735,11 @@ class PlayerViewModel(
                                             }
                                             val curSelected = _uiState.value.selectedServer
                                             val needsStart = !userExplicitServerSelection && (!hasStartedPlayback || _uiState.value.errorMessage != null || _uiState.value.userError != null || (curSelected != null && curSelected.id in failedServerIds))
-                                            if (needsStart) {
+                                            if (needsStart && !option.isCloudStream) {
+                                                val targetServer = _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds && !it.isCloudStream } ?: option
                                                 hasStartedPlayback = true
                                                 withContext(Dispatchers.Main) {
-                                                    val targetServer = _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds } ?: option
-                                                    _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, selectedServer = targetServer) }
+                                                    _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, onlyCloudStreamsFound = false, selectedServer = targetServer) }
                                                     playStreamSource(targetServer.streamSource, collectedSubtitles, seekToPosition = resumePosition)
                                                 }
                                                 if (isExternalSubtitlesEnabled && collectedSubtitles.isEmpty()) {
@@ -2763,17 +2802,28 @@ class PlayerViewModel(
                     val hasDebrid = isUserDebridActive()
                     val prefQualityStr = preferencesRepository.defaultQuality.firstOrNull() ?: "Auto"
                     val prefHeight = qualityPreferenceHeight(prefQualityStr)
-                    val candidates = _uiState.value.availableServers.filter {
-                        it.id !in failedServerIds && it.healthCategory != ServerHealthCategory.UNWATCHABLE
-                    }
-                    val bestServer = candidates.maxByOrNull {
-                        scoreServerForInitialAutoPlay(it, hasDebrid, prefHeight)
-                    } ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds }
+                    val bestServer = pickBestAutoPlayCandidate(_uiState.value.availableServers, hasDebrid, prefHeight)
                     if (bestServer != null) {
                         hasStartedPlayback = true
                         withContext(Dispatchers.Main) {
-                            _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, selectedServer = bestServer) }
+                            _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, onlyCloudStreamsFound = false, selectedServer = bestServer) }
                             playStreamSource(bestServer.streamSource, collectedSubtitles, seekToPosition = resumePosition)
+                        }
+                    } else if (_uiState.value.availableServers.any { it.isCloudStream } && _uiState.value.availableServers.none { !it.isCloudStream }) {
+                        // Owner spec: never auto-play download-style cloud streams — open Sources so user chooses explicitly
+                        withContext(Dispatchers.Main) {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    isBuffering = false,
+                                    userError = null,
+                                    errorMessage = null,
+                                    onlyCloudStreamsFound = true,
+                                    activeSidePanel = PlayerSidePanelType.SOURCES,
+                                    controlsVisible = true
+                                )
+                            }
+                            showToast("Only cloud download streams found — pick one manually")
                         }
                     }
                 }
@@ -3152,7 +3202,7 @@ class PlayerViewModel(
             val selServer = _uiState.value.selectedServer
             val cachedLatency = probedLatencies[source.url]
             val isUnwatchable = selServer?.healthCategory == ServerHealthCategory.UNWATCHABLE ||
-                    cachedLatency?.second == ServerHealthCategory.UNWATCHABLE
+                    cachedLatency?.healthCategory == ServerHealthCategory.UNWATCHABLE
             if (isUnwatchable) {
                 if (selServer != null) failedServerIds.add(selServer.id)
                 triggerFailover("Source unreachable")
@@ -3876,7 +3926,7 @@ class PlayerViewModel(
                 if (currentlySelectedIndex != null && !group.isTrackSupported(currentlySelectedIndex) && firstPlayableIndex != null) {
                     val targetOpt = detectedAudio.firstOrNull { it.trackIndex == firstPlayableIndex && it.groupIndex == groupIndex }
                     if (targetOpt != null) {
-                        selectAudioTrack(targetOpt)
+                        selectAudioTrack(targetOpt, isUserExplicit = false)
                     }
                 }
             } else if (group.type == C.TRACK_TYPE_TEXT) {
@@ -3922,7 +3972,7 @@ class PlayerViewModel(
                 detectedAudio.first()
             }
             if (preferredTrack != null && !effectiveSelected.isAuto) {
-                selectAudioTrack(effectiveSelected)
+                selectAudioTrack(effectiveSelected, isUserExplicit = false)
             }
             _uiState.update {
                 it.copy(
@@ -3996,13 +4046,14 @@ class PlayerViewModel(
                     }
                     val non4kFallback = _uiState.value.availableServers.firstOrNull {
                         it.id !in failedServerIds &&
+                                !it.isCloudStream &&
                                 !it.resolutionLabel.contains("2160") &&
                                 !it.resolutionLabel.contains("4k", ignoreCase = true)
                     }
-                    val fallback = non4kFallback ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds }
+                    val fallback = non4kFallback ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds && !it.isCloudStream }
                     if (fallback != null) {
                         showToast("Switching to compatible video stream (${fallback.resolutionLabel})...")
-                        selectServer(fallback)
+                        selectServer(fallback, isUserExplicit = false)
                     }
                 }
             }
@@ -4120,50 +4171,68 @@ class PlayerViewModel(
         _uiState.update { it.copy(mediaFormatInfo = info) }
     }
 
-    private val probedLatencies = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, ServerHealthCategory>>()
+    private data class UrlProbeResult(
+        val latencyMs: Long,
+        val healthCategory: ServerHealthCategory,
+        val seekability: SeekabilityStatus = SeekabilityStatus.UNKNOWN
+    )
+
+    private val probedLatencies = java.util.concurrent.ConcurrentHashMap<String, UrlProbeResult>()
 
     private fun probeServerLatency(option: ServerSourceOption) {
         val url = option.streamSource.url
         if (url.startsWith("file://") || url.startsWith("content://") || option.id == "offline_cache") {
-            updateServerLatency(option.id, 0L, ServerHealthCategory.EXCELLENT)
+            updateServerProbeResult(option.id, 0L, ServerHealthCategory.EXCELLENT, SeekabilityStatus.SEEKABLE)
             return
         }
 
+        val cachedFast = probedLatencies[url]
+        if (cachedFast != null) {
+            updateServerProbeResult(option.id, cachedFast.latencyMs, cachedFast.healthCategory, cachedFast.seekability)
+            return
+        }
+        if (!inFlightLatencyUrls.add(url)) return
+
         viewModelScope.launch(Dispatchers.IO) {
-            val cached = probedLatencies[url]
-            if (cached != null) {
-                updateServerLatency(option.id, cached.first, cached.second)
-                return@launch
-            }
+            try {
+                probeSemaphore.withPermit {
+                    val cachedAgain = probedLatencies[url]
+                    if (cachedAgain != null) {
+                        updateServerProbeResult(option.id, cachedAgain.latencyMs, cachedAgain.healthCategory, cachedAgain.seekability)
+                        return@withPermit
+                    }
 
-            probeSemaphore.withPermit {
-                val cachedAgain = probedLatencies[url]
-                if (cachedAgain != null) {
-                    updateServerLatency(option.id, cachedAgain.first, cachedAgain.second)
-                    return@withPermit
+                    val result = measureUrlLatency(
+                        url = url,
+                        headers = option.streamSource.headers,
+                        seeders = option.seeders ?: option.streamSource.seeders,
+                        isTorrent = option.isTorrent,
+                        infoHash = option.streamSource.infoHash,
+                        container = option.streamSource.container,
+                        isLive = option.streamSource.isLive
+                    )
+                    probedLatencies[url] = result
+                    updateServerProbeResult(option.id, result.latencyMs, result.healthCategory, result.seekability)
                 }
-
-                val result = measureUrlLatency(
-                    url = url,
-                    headers = option.streamSource.headers,
-                    seeders = option.seeders ?: option.streamSource.seeders,
-                    isTorrent = option.isTorrent,
-                    infoHash = option.streamSource.infoHash
-                )
-                probedLatencies[url] = result
-                updateServerLatency(option.id, result.first, result.second)
+            } finally {
+                inFlightLatencyUrls.remove(url)
             }
         }
     }
 
     fun probeAllPendingServers() {
         val servers = _uiState.value.availableServers
-        servers.forEach { option ->
-            val url = option.streamSource.url
-            if (!url.startsWith("file://") && !url.startsWith("content://") && option.id != "offline_cache" && probedLatencies[url] == null) {
-                probeServerLatency(option)
+        servers.asSequence()
+            .filter { option ->
+                val url = option.streamSource.url
+                !url.startsWith("file://") &&
+                    !url.startsWith("content://") &&
+                    option.id != "offline_cache" &&
+                    probedLatencies[url] == null &&
+                    url !in inFlightLatencyUrls
             }
-        }
+            .take(24)
+            .forEach { probeServerLatency(it) }
     }
 
     private fun observeP2pEngineState() {
@@ -4224,11 +4293,13 @@ class PlayerViewModel(
         headers: Map<String, String>,
         seeders: Int? = null,
         isTorrent: Boolean = false,
-        infoHash: String? = null
-    ): Pair<Long, ServerHealthCategory> = withContext(Dispatchers.IO) {
+        infoHash: String? = null,
+        container: com.euthopiar.core.model.StreamContainer = com.euthopiar.core.model.StreamContainer.AUTO,
+        isLive: Boolean = false
+    ): UrlProbeResult = withContext(Dispatchers.IO) {
         val urlLower = url.lowercase()
-        if (isCurrentLiveStream || currentType == MediaType.LIVE_TV) {
-            return@withContext 100L to ServerHealthCategory.EXCELLENT
+        if (isLive || isCurrentLiveStream || currentType == MediaType.LIVE_TV) {
+            return@withContext UrlProbeResult(100L, ServerHealthCategory.EXCELLENT, SeekabilityStatus.SEEKABLE)
         }
         if (isTorrent ||
             !infoHash.isNullOrBlank() ||
@@ -4245,11 +4316,19 @@ class PlayerViewModel(
                 s >= 10 -> 250L to ServerHealthCategory.AVERAGE
                 else -> 500L to ServerHealthCategory.POOR
             }
-            return@withContext estLatency to cat
+            return@withContext UrlProbeResult(estLatency, cat, SeekabilityStatus.UNKNOWN)
         }
+
+        val isAdaptiveKnown = container == com.euthopiar.core.model.StreamContainer.HLS ||
+            container == com.euthopiar.core.model.StreamContainer.DASH ||
+            urlLower.contains(".m3u8") ||
+            urlLower.contains(".mpd")
+
         val (cleanTargetUrl, extractedHeaders) = com.euthopiar.core.network.PlayerPlaybackNetworking.extractUrlAndInlineHeaders(url, headers)
         val safeHeaders = com.euthopiar.core.network.PlayerPlaybackNetworking.sanitizeHeaders(extractedHeaders)
         val start = System.currentTimeMillis()
+        var headResult: UrlProbeResult? = null
+
         try {
             val req = Request.Builder()
                 .url(cleanTargetUrl)
@@ -4262,7 +4341,7 @@ class PlayerViewModel(
                     throw java.io.IOException("HEAD ${resp.code} fallback to Range GET")
                 }
                 if (!resp.isSuccessful && resp.code !in 200..399) {
-                    return@withContext 999L to ServerHealthCategory.UNWATCHABLE
+                    return@withContext UrlProbeResult(999L, ServerHealthCategory.UNWATCHABLE, SeekabilityStatus.UNKNOWN)
                 }
                 val duration = (System.currentTimeMillis() - start).coerceAtLeast(1L)
                 val cat = when {
@@ -4271,44 +4350,110 @@ class PlayerViewModel(
                     duration <= 700L -> ServerHealthCategory.POOR
                     else -> ServerHealthCategory.UNWATCHABLE
                 }
-                duration to cat
+                val headSeekability = if (isAdaptiveKnown) {
+                    SeekabilityStatus.SEEKABLE
+                } else {
+                    SmartStreamSelection.evaluateHttpSeekability(
+                        statusCode = resp.code,
+                        acceptRangesHeader = resp.header("Accept-Ranges"),
+                        contentRangeHeader = resp.header("Content-Range"),
+                        contentTypeHeader = resp.header("Content-Type"),
+                        finalUrl = resp.request.url.toString(),
+                        wasRangeGet = false
+                    )
+                }
+                headResult = UrlProbeResult(duration, cat, headSeekability)
             }
         } catch (_: Exception) {
-            try {
-                val start2 = System.currentTimeMillis()
-                val req2 = Request.Builder()
-                    .url(cleanTargetUrl)
-                    .header("Range", "bytes=0-1024")
-                    .apply { safeHeaders.forEach { (k, v) -> if (!k.equals("Range", ignoreCase = true)) header(k, v) } }
-                    .build()
+            // Fall through to lightweight 2-byte Range GET below
+        }
 
-                streamingHttpClient.newCall(req2).execute().use { resp2 ->
-                    if (!resp2.isSuccessful && resp2.code != 206 && resp2.code !in 200..399) {
-                        return@withContext 999L to ServerHealthCategory.UNWATCHABLE
-                    }
-                    val duration = (System.currentTimeMillis() - start2).coerceAtLeast(1L)
-                    val cat = when {
-                        duration <= 150L -> ServerHealthCategory.EXCELLENT
-                        duration <= 350L -> ServerHealthCategory.AVERAGE
-                        duration <= 700L -> ServerHealthCategory.POOR
-                        else -> ServerHealthCategory.UNWATCHABLE
-                    }
-                    duration to cat
-                }
-            } catch (_: Exception) {
-                999L to ServerHealthCategory.UNWATCHABLE
+        headResult?.let { res ->
+            if (isAdaptiveKnown || res.seekability != SeekabilityStatus.UNKNOWN) {
+                return@withContext res
             }
+        }
+
+        // Lightweight 2-byte Range GET to detect non-seekable download servers (200 ignoring Range)
+        // and redirected hosts (e.g. addon Movies4U -> HubCloud / Google CDN). Zero body is read.
+        val call2 = try {
+            val req2 = Request.Builder()
+                .url(cleanTargetUrl)
+                .header("Range", "bytes=0-1")
+                .apply { safeHeaders.forEach { (k, v) -> if (!k.equals("Range", ignoreCase = true)) header(k, v) } }
+                .build()
+            streamingHttpClient.newCall(req2)
+        } catch (_: Exception) {
+            return@withContext headResult ?: UrlProbeResult(999L, ServerHealthCategory.UNWATCHABLE, SeekabilityStatus.UNKNOWN)
+        }
+
+        try {
+            val start2 = System.currentTimeMillis()
+            call2.execute().use { resp2 ->
+                val duration = headResult?.latencyMs ?: (System.currentTimeMillis() - start2).coerceAtLeast(1L)
+                if (!resp2.isSuccessful && resp2.code != 206 && resp2.code !in 200..399) {
+                    call2.cancel()
+                    return@withContext headResult ?: UrlProbeResult(999L, ServerHealthCategory.UNWATCHABLE, SeekabilityStatus.UNKNOWN)
+                }
+                val cat = headResult?.healthCategory ?: when {
+                    duration <= 150L -> ServerHealthCategory.EXCELLENT
+                    duration <= 350L -> ServerHealthCategory.AVERAGE
+                    duration <= 700L -> ServerHealthCategory.POOR
+                    else -> ServerHealthCategory.UNWATCHABLE
+                }
+                val seekability = if (isAdaptiveKnown) {
+                    SeekabilityStatus.SEEKABLE
+                } else {
+                    SmartStreamSelection.evaluateHttpSeekability(
+                        statusCode = resp2.code,
+                        acceptRangesHeader = resp2.header("Accept-Ranges"),
+                        contentRangeHeader = resp2.header("Content-Range"),
+                        contentTypeHeader = resp2.header("Content-Type"),
+                        finalUrl = resp2.request.url.toString(),
+                        wasRangeGet = true
+                    )
+                }
+                call2.cancel()
+                UrlProbeResult(duration, cat, seekability)
+            }
+        } catch (_: Exception) {
+            call2.cancel()
+            headResult ?: UrlProbeResult(999L, ServerHealthCategory.UNWATCHABLE, SeekabilityStatus.UNKNOWN)
         }
     }
 
-    private fun updateServerLatency(optionId: String, latencyMs: Long, category: ServerHealthCategory) {
+    private fun updateServerProbeResult(
+        optionId: String,
+        latencyMs: Long,
+        category: ServerHealthCategory,
+        seekability: SeekabilityStatus
+    ) {
         _uiState.update { state ->
+            var cloudChanged = false
             val updatedServers = state.availableServers.map { s ->
-                if (s.id == optionId) s.copy(latencyMs = latencyMs, healthCategory = category) else s
+                if (s.id == optionId) {
+                    val updatedCloud = when {
+                        s.isTorrent || s.streamSource.isLive -> false
+                        seekability == SeekabilityStatus.NON_SEEKABLE_CLOUD -> true
+                        seekability == SeekabilityStatus.SEEKABLE -> false
+                        else -> s.isCloudStream
+                    }
+                    if (updatedCloud != s.isCloudStream) cloudChanged = true
+                    s.copy(
+                        latencyMs = latencyMs,
+                        healthCategory = category,
+                        isCloudStream = updatedCloud
+                    )
+                } else s
+            }
+            val orderedServers = if (cloudChanged) {
+                updatedServers.sortedBy { if (it.isCloudStream) 1 else 0 }
+            } else {
+                updatedServers
             }
             val isSelectedMatch = state.selectedServer?.id == optionId
             val updatedSelected = if (isSelectedMatch) {
-                state.selectedServer?.copy(latencyMs = latencyMs, healthCategory = category)
+                orderedServers.firstOrNull { it.id == optionId } ?: state.selectedServer?.copy(latencyMs = latencyMs, healthCategory = category)
             } else state.selectedServer
 
             val updatedQualities = if (isSelectedMatch) {
@@ -4321,11 +4466,13 @@ class PlayerViewModel(
                 state.selectedQuality.copy(latencyMs = latencyMs, healthCategory = category)
             } else state.selectedQuality
 
+            val onlyCloud = orderedServers.isNotEmpty() && orderedServers.none { !it.isCloudStream }
             state.copy(
-                availableServers = updatedServers,
+                availableServers = orderedServers,
                 selectedServer = updatedSelected,
                 availableQualities = updatedQualities,
-                selectedQuality = updatedSelectedQuality
+                selectedQuality = updatedSelectedQuality,
+                onlyCloudStreamsFound = if (orderedServers.any { !it.isCloudStream }) false else (state.onlyCloudStreamsFound || onlyCloud)
             )
         }
         rebuildUnifiedQualityOptions()
@@ -4392,11 +4539,25 @@ class PlayerViewModel(
         }
     }
 
+    private fun pickBestAutoPlayCandidate(
+        servers: List<ServerSourceOption>,
+        hasDebrid: Boolean,
+        prefHeight: Int
+    ): ServerSourceOption? {
+        val eligible = servers.filter { !it.isCloudStream && it.id !in failedServerIds }
+        if (eligible.isEmpty()) return null
+        val healthy = eligible.filter { it.healthCategory != ServerHealthCategory.UNWATCHABLE }
+        val pool = healthy.ifEmpty { eligible }
+        return pool.maxByOrNull { scoreServerForInitialAutoPlay(it, hasDebrid, prefHeight) }
+    }
+
     fun scoreServerForInitialAutoPlay(
         option: ServerSourceOption,
         hasDebrid: Boolean,
-        preferredQualityHeight: Int = 1080
+        preferredQualityHeight: Int = 1080,
+        preferredAudioLanguage: String? = userPreferredAudioLanguage
     ): Double {
+        if (option.isCloudStream) return -5000.0
         var score = 0.0
         val src = option.streamSource
         val url = src.url.lowercase()
@@ -4498,13 +4659,35 @@ class PlayerViewModel(
             score -= 30.0
         }
 
+        // 4. Audio Language Preference Tier (exact > multi+preferred > multi generic > unknown > mismatch)
+        score += SmartStreamSelection.audioPreferenceScore(
+            audioLanguages = option.audioLanguages,
+            isMultiAudio = option.isMultiAudio,
+            preferredAudioCode = preferredAudioLanguage
+        )
+
         return score
     }
 
-    fun isPrimeCandidate(option: ServerSourceOption, hasDebrid: Boolean, prefHeight: Int = 1080): Boolean {
+    fun isPrimeCandidate(
+        option: ServerSourceOption,
+        hasDebrid: Boolean,
+        prefHeight: Int = 1080,
+        preferredAudioLanguage: String? = userPreferredAudioLanguage
+    ): Boolean {
+        if (option.isCloudStream) return false
         val src = option.streamSource
         if (!src.isOfficialProvider && src.matchScore < 0.80) return false
         if (src.matchScore < 0.75) return false
+        val prefAudio = preferredAudioLanguage?.trim()?.lowercase()
+        if (!prefAudio.isNullOrBlank() && prefAudio != "auto" && prefAudio != "off") {
+            val tier = SmartStreamSelection.resolveAudioMatchTier(
+                audioLanguages = option.audioLanguages,
+                isMultiAudio = option.isMultiAudio,
+                preferredAudioCode = prefAudio
+            )
+            if (tier != AudioMatchTier.EXACT && tier != AudioMatchTier.MULTI_EXPLICIT) return false
+        }
         val url = src.url.lowercase()
         val isTorrent = src.infoHash != null || url.startsWith("magnet:") || url.startsWith("torrent:") || url.startsWith("torrent://") || com.euthopiar.core.p2p.extractP2pStreamRequest(src.url, src.infoHash) != null
         if (isTorrent && !hasDebrid) {
@@ -4525,7 +4708,7 @@ class PlayerViewModel(
             if (sizeGb > 20.0 || sizeGb == 0.0) return false
         }
         val probed = probedLatencies[src.url]
-        if (probed != null && probed.second == ServerHealthCategory.UNWATCHABLE) return false
+        if (probed != null && probed.healthCategory == ServerHealthCategory.UNWATCHABLE) return false
         return true
     }
 
@@ -4741,7 +4924,18 @@ class PlayerViewModel(
         }
     }
 
-    fun selectServer(serverOption: ServerSourceOption, isUserExplicit: Boolean = true) {
+    fun selectServer(
+        serverOption: ServerSourceOption,
+        isUserExplicit: Boolean = true,
+        skipCloudWarning: Boolean = false
+    ) {
+        if (serverOption.isCloudStream) {
+            if (!isUserExplicit) return
+            if (!skipCloudWarning) {
+                _uiState.update { it.copy(pendingCloudStreamWarning = serverOption) }
+                return
+            }
+        }
         sourcePrepJob?.cancel()
         sourcePrepJob = null
         fastStartJob?.cancel()
@@ -4751,6 +4945,7 @@ class PlayerViewModel(
         userExplicitServerSelection = isUserExplicit
         if (isUserExplicit) {
             hasStartedPlayback = true
+            _uiState.update { it.copy(onlyCloudStreamsFound = false) }
         }
         failedServerIds.remove(serverOption.id)
         failedAudioTrackIds.clear()
@@ -4842,6 +5037,16 @@ class PlayerViewModel(
 
     fun dismissFailoverNotice() {
         _uiState.update { it.copy(failoverNotice = null) }
+    }
+
+    fun confirmPlayPendingCloudStream() {
+        val pending = _uiState.value.pendingCloudStreamWarning ?: return
+        _uiState.update { it.copy(pendingCloudStreamWarning = null, activeSidePanel = PlayerSidePanelType.NONE) }
+        selectServer(pending, isUserExplicit = true, skipCloudWarning = true)
+    }
+
+    fun dismissCloudStreamWarning() {
+        _uiState.update { it.copy(pendingCloudStreamWarning = null) }
     }
 
     fun selectQuality(option: VideoQualityOption) {
@@ -5022,11 +5227,14 @@ class PlayerViewModel(
         showToast("Audio: $display")
     }
 
-    fun selectAudioTrack(option: AudioTrackOption) {
+    fun selectAudioTrack(option: AudioTrackOption, isUserExplicit: Boolean = true) {
         val prefLang = option.language?.takeIf { it.isNotBlank() && it != "und" }
             ?: option.isoCode.takeIf { it.isNotBlank() && it != "und" && it != "auto" }
-        if (prefLang != null) {
+        if (isUserExplicit && prefLang != null) {
+            hasManualAudioTrackSelection = true
             userPreferredAudioLanguage = prefLang
+        } else if (isUserExplicit && option.isAuto) {
+            hasManualAudioTrackSelection = false
         }
         _uiState.update { state ->
             state.copy(
@@ -5170,25 +5378,55 @@ class PlayerViewModel(
                 inlineHeaders.forEach { (k, v) ->
                     reqBuilder.header(k, v)
                 }
-                val resp = com.euthopiar.core.network.PlayerPlaybackNetworking.playbackHttpClient.newCall(reqBuilder.build()).execute()
-                if (resp.isSuccessful) {
-                    val rawBytes = resp.body?.bytes() ?: ByteArray(0)
-                    val bytes = if (rawBytes.size >= 2 && rawBytes[0] == 0x1f.toByte() && rawBytes[1] == 0x8b.toByte()) {
-                        try {
-                            java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(rawBytes)).readBytes()
-                        } catch (_: Exception) {
+                var parsedCues: List<SubtitleCue>? = null
+                var errorCode: Int? = null
+                com.euthopiar.core.network.PlayerPlaybackNetworking.playbackHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val body = resp.body ?: return@use
+                        val maxSubBytes = 4 * 1024 * 1024
+                        val out = java.io.ByteArrayOutputStream(minOf(maxSubBytes, 16384))
+                        val src = body.source()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        while (total < maxSubBytes) {
+                            val n = src.read(buf, 0, minOf(buf.size, maxSubBytes - total))
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                        }
+                        val rawBytes = out.toByteArray()
+                        val bytes = if (rawBytes.size >= 2 && rawBytes[0] == 0x1f.toByte() && rawBytes[1] == 0x8b.toByte()) {
+                            try {
+                                java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(rawBytes)).use { gz ->
+                                    val gunzipOut = java.io.ByteArrayOutputStream(minOf(maxSubBytes, rawBytes.size * 2))
+                                    var gzTotal = 0
+                                    while (gzTotal < maxSubBytes) {
+                                        val n = gz.read(buf, 0, minOf(buf.size, maxSubBytes - gzTotal))
+                                        if (n <= 0) break
+                                        gunzipOut.write(buf, 0, n)
+                                        gzTotal += n
+                                    }
+                                    gunzipOut.toByteArray()
+                                }
+                            } catch (_: Exception) {
+                                rawBytes
+                            }
+                        } else {
                             rawBytes
                         }
+                        val langHint = _uiState.value.selectedSubtitle.language ?: _uiState.value.selectedSubtitle.label
+                        val content = CharsetNormalizer.decodeBytes(bytes, langHint)
+                        parsedCues = if (AssSubtitleParser.isAss(content)) {
+                            AssSubtitleParser.parse(content)
+                        } else {
+                            SubtitleParser.parse(content)
+                        }
                     } else {
-                        rawBytes
+                        errorCode = resp.code
                     }
-                    val langHint = _uiState.value.selectedSubtitle.language ?: _uiState.value.selectedSubtitle.label
-                    val content = CharsetNormalizer.decodeBytes(bytes, langHint)
-                    val cues = if (AssSubtitleParser.isAss(content)) {
-                        AssSubtitleParser.parse(content)
-                    } else {
-                        SubtitleParser.parse(content)
-                    }
+                }
+                val cues = parsedCues
+                if (cues != null) {
                     withContext(Dispatchers.Main) {
                         activeSubtitleCues = cues
                         val currentPos = (exoPlayer?.currentPosition ?: 0L) + _uiState.value.subtitleOffsetMs
@@ -5200,10 +5438,10 @@ class PlayerViewModel(
                             showToast("Selected subtitle track has no displayable cues")
                         }
                     }
-                } else {
-                    android.util.Log.w("PlayerViewModel", "Failed to load subtitles HTTP ${resp.code}: $url")
+                } else if (errorCode != null) {
+                    android.util.Log.w("PlayerViewModel", "Failed to load subtitles HTTP $errorCode: $url")
                     withContext(Dispatchers.Main) {
-                        showToast("Subtitle source returned error ${resp.code}")
+                        showToast("Subtitle source returned error $errorCode")
                     }
                 }
             } catch (e: Exception) {
@@ -5584,6 +5822,7 @@ class PlayerViewModel(
     fun openSidePanel(panel: PlayerSidePanelType) {
         if (panel == PlayerSidePanelType.SOURCES) {
             probeAllPendingServers()
+            probeUnlabeledHlsAudioInBackground()
         }
         _uiState.update {
             it.copy(
@@ -5593,6 +5832,61 @@ class PlayerViewModel(
             )
         }
         resetAutoHideTimer()
+    }
+
+    /**
+     * Non-blocking capped background probe for unlabeled HLS playlists when user opens Sources.
+     * Never probes cloud/download streams and never blocks initial auto-play.
+     */
+    private fun probeUnlabeledHlsAudioInBackground() {
+        val candidates = _uiState.value.availableServers.filter { opt ->
+            val src = opt.streamSource
+            val url = src.url.trim()
+            val isHls = src.container == com.euthopiar.core.model.StreamContainer.HLS ||
+                src.isM3u8 ||
+                url.contains(".m3u8", ignoreCase = true)
+            !opt.isCloudStream &&
+                !opt.isTorrent &&
+                isHls &&
+                opt.audioLanguages.isEmpty() &&
+                url.startsWith("http", ignoreCase = true) &&
+                probedHlsAudioUrls.add(url)
+        }.take(4)
+
+        if (candidates.isEmpty()) return
+        candidates.forEach { opt ->
+            viewModelScope.launch(Dispatchers.IO) {
+                val detected = probeSemaphore.withPermit {
+                    com.euthopiar.core.streams.AudioLanguageDiscovery.probeHlsAudioTracks(
+                        m3u8Url = opt.streamSource.url,
+                        headers = opt.streamSource.headers
+                    )
+                }
+                if (detected.isNotEmpty()) {
+                    val isMulti = SmartStreamSelection.isMultiAudioFlagged(detected, false)
+                    val aBadge = com.euthopiar.core.streams.AudioLanguageDiscovery.formatLanguageBadges(detected)
+                    val compactBadge = formatCompactLanguageBadge(detected, aBadge)
+                    val updatedAudioBadge = when {
+                        opt.audioFormat != null && aBadge != null -> "${opt.audioFormat} • $aBadge"
+                        opt.audioFormat != null -> opt.audioFormat
+                        else -> aBadge
+                    }
+                    _uiState.update { state ->
+                        val updatedList = state.availableServers.map { existing ->
+                            if (existing.id == opt.id && existing.audioLanguages.isEmpty()) {
+                                existing.copy(
+                                    audioLanguages = detected,
+                                    isMultiAudio = isMulti,
+                                    audioBadge = updatedAudioBadge ?: existing.audioBadge,
+                                    languageBadge = compactBadge ?: existing.languageBadge
+                                )
+                            } else existing
+                        }
+                        state.copy(availableServers = updatedList)
+                    }
+                }
+            }
+        }
     }
 
     fun closeSidePanel() {
@@ -5975,10 +6269,11 @@ class PlayerViewModel(
                             failedServerIds.add(currentServer.id)
                             val non4kFallback = _uiState.value.availableServers.firstOrNull {
                                 it.id !in failedServerIds &&
+                                        !it.isCloudStream &&
                                         !it.resolutionLabel.contains("2160") &&
                                         !it.resolutionLabel.contains("4k", ignoreCase = true)
                             }
-                            val fallback = non4kFallback ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds }
+                            val fallback = non4kFallback ?: _uiState.value.availableServers.firstOrNull { it.id !in failedServerIds && !it.isCloudStream }
                             if (fallback != null) {
                                 showToast("Video stream unsupported. Switching to ${fallback.serverName} (${fallback.resolutionLabel})...")
                                 selectServer(fallback, isUserExplicit = false)
@@ -6097,7 +6392,7 @@ class PlayerViewModel(
             failedServerIds.add(currentServer.id)
         }
         val otherServers = _uiState.value.availableServers
-            .filter { it.id !in failedServerIds }
+            .filter { it.id !in failedServerIds && !it.isCloudStream }
             .sortedBy { if (it.healthCategory == ServerHealthCategory.UNWATCHABLE) 1 else 0 }
         if (otherServers.isNotEmpty()) {
             val fallback = otherServers.first()
@@ -6982,6 +7277,20 @@ class PlayerViewModel(
                 val mergedDescription = group.firstNotNullOfOrNull { it.description?.takeIf { d -> d.isNotBlank() } }
                     ?: best.description
                 val mergedTags = group.flatMap { it.technicalTags }.distinctBy { it.uppercase(java.util.Locale.US) }
+                val mergedAudioLangs = group.flatMap { it.audioLanguages }.distinct()
+                val mergedIsMulti = group.any { it.isMultiAudio } ||
+                    SmartStreamSelection.isMultiAudioFlagged(mergedAudioLangs, false)
+                val mergedIsCloud = group.any {
+                    SmartStreamSelection.hasAcceptRangesNone(it.streamSource.responseHeaders)
+                } || SmartStreamSelection.isCloudDownloadStream(
+                    url = best.streamSource.url,
+                    container = best.streamSource.container,
+                    responseHeaders = best.streamSource.responseHeaders,
+                    isLive = best.streamSource.isLive,
+                    isSequentialFlag = group.any { it.streamSource.isSequential } &&
+                        !SmartStreamSelection.isSeekableAllowedCloudHost(best.streamSource.url),
+                    sourceLabel = listOfNotNull(mergedPrimaryServer, mergedSubServer, best.serverName, mergedDescription).joinToString(" ")
+                )
 
                 best.copy(
                     size = mergedSize,
@@ -6999,30 +7308,41 @@ class PlayerViewModel(
                     sourceType = mergedSourceType,
                     technicalTags = if (mergedTags.isNotEmpty()) mergedTags else best.technicalTags,
                     languageBadge = mergedLanguageBadge,
-                    description = mergedDescription
+                    description = mergedDescription,
+                    isCloudStream = mergedIsCloud,
+                    audioLanguages = mergedAudioLangs,
+                    isMultiAudio = mergedIsMulti
                 )
             }
         }
 
         // Tier 2: Preserve Distinct Release Variants
-        // Distinct release variants (4K vs 1080p, REMUX vs WEB-DL, HDR/DV vs SDR, TrueHD vs AAC)
-        // have different torrent hashes or direct stream URLs, and are therefore preserved.
-        // Sort hierarchy: Match confidence tier (verified >= 0.80, likely >= 0.65, rest)
-        //   -> "Best for the user" score (health/seeders, match, preferred resolution, cached debrid)
-        //   -> raw matchScore -> Release type (REMUX/DV/HDR) -> Seeders -> Name
-        // A wrong-title release can therefore never outrank a verified one just for being 4K.
+        // Keep cloud download streams strictly at the bottom so non-cloud seekable streams always rank first.
         val userScores: Map<String, Double> = tier1Deduped.associate { opt ->
             val cachedBonus = if (hasDebrid && (opt.isCached || opt.streamSource.isCached)) 150.0 else 0.0
             opt.id to (scoreServerForInitialAutoPlay(opt, hasDebrid, sortPrefHeight) + cachedBonus)
         }
         return tier1Deduped.sortedWith(
             compareBy<ServerSourceOption> { opt ->
+                if (opt.isCloudStream) 1 else 0
+            }.thenBy { opt ->
                 val m = opt.streamSource.matchScore
                 when {
                     m >= 0.80 -> 0
                     m >= 0.65 -> 1
                     else -> 2
                 }
+            }.thenByDescending { opt ->
+                val prefAudio = userPreferredAudioLanguage
+                if (!prefAudio.isNullOrBlank() && prefAudio != "auto") {
+                    when (SmartStreamSelection.resolveAudioMatchTier(opt.audioLanguages, opt.isMultiAudio, prefAudio)) {
+                        AudioMatchTier.EXACT -> 4
+                        AudioMatchTier.MULTI_EXPLICIT -> 3
+                        AudioMatchTier.MULTI_GENERIC -> 2
+                        AudioMatchTier.UNKNOWN -> 1
+                        AudioMatchTier.MISMATCH -> 0
+                    }
+                } else 0
             }.thenBy { opt ->
                 val res = opt.resolutionLabel.lowercase()
                 when {
@@ -7133,14 +7453,19 @@ class PlayerViewModel(
             primaryServer = s.primaryServer,
             subServer = s.subServer
         )
-        val parsedLangs = if (s.audioTracks.isNotEmpty()) {
-            s.audioTracks.map { it.isoCode.ifBlank { it.languageName } }
-        } else {
+        val parsedLangs = buildList {
+            if (s.audioTracks.isNotEmpty()) {
+                s.audioTracks.forEach { add(it.isoCode.ifBlank { it.languageName }) }
+            }
+            s.audioLanguages.forEach { add(it) }
             com.euthopiar.core.streams.AudioLanguageDiscovery.parseAudioLanguagesFromMetadata(
                 listOfNotNull(cleanServerName, s.description, s.language, s.url).joinToString(" "),
                 originalLanguage ?: if (mediaType == MediaType.ANIME) "ja" else null
-            )
-        }
+            ).forEach { add(it) }
+        }.mapNotNull {
+            com.euthopiar.core.streams.AudioLanguageDiscovery.normalizeLanguageCode(it) ?: it.trim().uppercase(java.util.Locale.US).takeIf { code -> code.length in 2..6 && code != "UND" }
+        }.distinct()
+        val isMultiAudio = SmartStreamSelection.isMultiAudioFlagged(parsedLangs, s.isMultiAudio)
         val aBadge = com.euthopiar.core.streams.AudioLanguageDiscovery.formatLanguageBadges(parsedLangs)
         val compactLanguageBadge = formatCompactLanguageBadge(parsedLangs, aBadge)
 
@@ -7195,8 +7520,16 @@ class PlayerViewModel(
             .distinctBy { it.uppercase(java.util.Locale.US) }
 
         val streamTypeBadge = resolveStreamTypeBadge(s, isTorrent)
+        val isCloudStream = !isTorrent && !s.isLive && SmartStreamSelection.isCloudDownloadStream(
+            url = s.url,
+            container = s.container,
+            responseHeaders = s.responseHeaders,
+            isLive = s.isLive,
+            isSequentialFlag = s.isSequential,
+            sourceLabel = listOfNotNull(resolvedPrimaryServer, resolvedSubServer, cleanServerName, s.sourceType, s.description).joinToString(" ")
+        )
 
-        return ServerSourceOption(
+        val rawOption = ServerSourceOption(
             id = "server_${sIndex}_${s.url.hashCode()}",
             serverName = cleanServerName,
             resolutionLabel = rLabel,
@@ -7219,7 +7552,43 @@ class PlayerViewModel(
             sourceType = parsedSourceType,
             technicalTags = mergedTags,
             languageBadge = compactLanguageBadge,
-            description = s.description?.trim()?.takeIf { it.isNotBlank() }
+            description = s.description?.trim()?.takeIf { it.isNotBlank() },
+            isCloudStream = isCloudStream,
+            audioLanguages = parsedLangs,
+            isMultiAudio = isMultiAudio
+        )
+        return stampStreamBadges(
+            rawOption,
+            com.euthopiar.data.badges.StreamBadgeManager.getInstance(getApplication()).activeRuleset.value
+        )
+    }
+
+    private fun stampStreamBadges(
+        option: ServerSourceOption,
+        ruleset: com.euthopiar.core.streams.CompiledStreamBadgeRuleset,
+    ): ServerSourceOption {
+        if (ruleset.isEmpty) {
+            return if (option.matchedBadges.isEmpty() && option.badgeCoveredSlots.isEmpty()) option
+            else option.copy(matchedBadges = emptyList(), badgeCoveredSlots = emptySet())
+        }
+        val matchText = com.euthopiar.core.streams.StreamBadgeEngine.buildSourceMatchText(
+            serverName = option.serverName,
+            label = option.label,
+            resolutionLabel = option.resolutionLabel,
+            description = option.description,
+            hdrType = option.hdrType,
+            codec = option.codec,
+            audioFormat = option.audioFormat,
+            streamTypeBadge = option.streamTypeBadge,
+            sourceType = option.sourceType,
+            technicalTags = option.technicalTags,
+            addonNames = option.addonNames,
+            streamSource = option.streamSource,
+        )
+        val matched = com.euthopiar.core.streams.StreamBadgeEngine.matchText(matchText, ruleset)
+        return option.copy(
+            matchedBadges = matched,
+            badgeCoveredSlots = ruleset.coveredSlots,
         )
     }
 

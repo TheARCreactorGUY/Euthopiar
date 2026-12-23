@@ -42,6 +42,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WifiOff
 import com.euthopiar.ui.icons.LucideIcons
 import androidx.compose.foundation.shape.CircleShape
@@ -1084,9 +1085,14 @@ fun PlayerScreen(
                 isSearchingStreams = uiState.isSearchingStreams,
                 servers = uiState.availableServers,
                 selectedServer = uiState.selectedServer,
+                preferredAudioLanguage = uiState.preferredAudioLanguageCode,
+                preferredQualityLabel = uiState.preferredQualityLabel,
+                onlyCloudStreamsFound = uiState.onlyCloudStreamsFound,
                 onSelectServer = { server ->
                     viewModel.selectServer(server)
-                    viewModel.closeSidePanel()
+                    if (!server.isCloudStream) {
+                        viewModel.closeSidePanel()
+                    }
                 },
                 qualities = uiState.availableQualities,
                 selectedQuality = uiState.selectedQuality,
@@ -1182,6 +1188,20 @@ fun PlayerScreen(
                     icon = Icons.Outlined.WifiOff,
                     onConfirm = { viewModel.confirmSwitchToRecommendedQuality() },
                     onDismiss = { viewModel.continueAnywayWithConflictQuality() }
+                )
+            }
+
+            // Layer 12.7: Deliberate Cloud Download Stream Confirmation Dialog
+            uiState.pendingCloudStreamWarning?.let { pendingCloud ->
+                VelvetAlertDialog(
+                    onDismissRequest = { viewModel.dismissCloudStreamWarning() },
+                    title = "Cloud download stream",
+                    message = "\"${pendingCloud.serverName}\" is hosted on a download-style server that may not support skipping or seeking. Playback position may not resume reliably here, though your previously saved progress stays protected.",
+                    confirmText = "Play anyway",
+                    dismissText = "Cancel",
+                    icon = Icons.Outlined.WarningAmber,
+                    onConfirm = { viewModel.confirmPlayPendingCloudStream() },
+                    onDismiss = { viewModel.dismissCloudStreamWarning() }
                 )
             }
 
@@ -1301,6 +1321,7 @@ fun PlayerScreen(
                     com.euthopiar.ui.tv.TvCompanionSheet(
                         pendingHandoff = currentHandoffContext,
                         preselectedTv = preselectedTvForSheet,
+                        isOverVideo = true,
                         onHandoffSent = { viewModel.pause() },
                         onDismiss = {
                             preselectedTvForSheet = null

@@ -187,11 +187,15 @@ object EuthopiarGlassTokens {
     fun resolveSheetContainerColor(
         isLiquidGlass: Boolean,
         isAmoled: Boolean,
-        blurEnabled: Boolean
-    ): Color = if (isLiquidGlass && blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        EuthopiarLiquidGlassTokens.sheetWindowFill(isAmoled = isAmoled, blurEnabled = true)
-    } else {
-        sheetWindowFill(isAmoled = isAmoled, blurEnabled = blurEnabled)
+        blurEnabled: Boolean,
+        isOverVideo: Boolean = false
+    ): Color = when {
+        isOverVideo -> EuthopiarSlideUpTokens.overVideoFallbackFill(isAmoled)
+        isLiquidGlass && blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            EuthopiarLiquidGlassTokens.sheetWindowFill(isAmoled = isAmoled, blurEnabled = true)
+        blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            EuthopiarSlideUpTokens.frostedWindowFill(isAmoled)
+        else -> EuthopiarSlideUpTokens.sheetFallbackFill(isAmoled)
     }
 
     fun sheetWindowFill(isAmoled: Boolean, blurEnabled: Boolean): Color =
@@ -234,8 +238,28 @@ internal fun resolveWindowBlurRadiusPx(
     return if (isLiquidGlass) (requestedBlurPx * 0.68f).toInt().coerceAtLeast(30) else requestedBlurPx
 }
 
-private fun applyWindowBlurAttributes(window: Window, targetBlurPx: Int) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+private fun applyWindowBlurAttributes(
+    window: Window,
+    targetBlurPx: Int,
+    adjustResizeOnLegacy: Boolean = false
+) {
+    // Prevent Android 10 (API 26-30) from stacking default 0.60 OS dim on top of our spotlight scrim.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        runCatching {
+            window.setDimAmount(0f)
+            if (adjustResizeOnLegacy) {
+                @Suppress("DEPRECATION")
+                window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val lp = window.attributes
+                    lp.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    window.attributes = lp
+                }
+            }
+        }
+        return
+    }
     Api31WindowBlur.apply(window, targetBlurPx)
 }
 
@@ -285,7 +309,8 @@ fun rememberIsSheetDismissing(sheetState: SheetState): Boolean {
 fun ApplyWindowBlurEffect(
     enabled: Boolean = LocalUiBlurEnabled.current,
     blurRadiusPx: Int = 76,
-    dismissing: Boolean = false
+    dismissing: Boolean = false,
+    adjustResizeOnLegacy: Boolean = false
 ) {
     val view = LocalView.current
     val isLowEnd = LocalContext.current.isLowEndHardware()
@@ -296,13 +321,13 @@ fun ApplyWindowBlurEffect(
         requestedBlurPx = blurRadiusPx,
         isLiquidGlass = isLiquidGlass
     )
-    DisposableEffect(view, targetBlurPx) {
+    DisposableEffect(view, targetBlurPx, adjustResizeOnLegacy) {
         val window = (view.parent as? DialogWindowProvider)?.window
             ?: generateSequence(view.parent) { it.parent }
                 .filterIsInstance<DialogWindowProvider>()
                 .firstOrNull()?.window
         if (window != null) {
-            applyWindowBlurAttributes(window, targetBlurPx)
+            applyWindowBlurAttributes(window, targetBlurPx, adjustResizeOnLegacy)
         }
         onDispose {
             if (window != null) {
@@ -368,8 +393,10 @@ object EuthopiarHeaderHazeTokens {
 }
 
 enum class GlassSurfaceRole {
-    /** Large modal dialogs, alert cards, bottom sheets, and popovers. */
+    /** Large modal dialogs, alert cards, and popovers. */
     MODAL_DIALOG,
+    /** Bottom slide-up modal sheets (opt-in scrim-first glass + curved top rim only). */
+    MODAL_SHEET,
     /** Compact floating pills, snackbars, and small interactive chips. */
     COMPACT_PILL
 }
@@ -386,17 +413,23 @@ fun Modifier.euthopiarGlassCard(
     useLiveRefraction: Boolean = false,
     pressProgress: Float = 0f,
     surfaceRole: GlassSurfaceRole = GlassSurfaceRole.MODAL_DIALOG,
-    useLocalActiveHaze: Boolean = true
+    useLocalActiveHaze: Boolean = true,
+    scrimBacked: Boolean = false,
+    drawTopRimOnly: Boolean = false,
+    isOverVideo: Boolean = false
 ): Modifier = composed {
     val uiBlurEnabled = LocalUiBlurEnabled.current
     val resolvedAmoled = isAmoled ?: LocalAmoledMode.current
     val isLiquidGlass = LocalGlassStyle.current == com.euthopiar.data.preferences.GlassStyle.LIQUID
+    val isSheetRole = surfaceRole == GlassSurfaceRole.MODAL_SHEET
     val isDialogRole = surfaceRole == GlassSurfaceRole.MODAL_DIALOG
+    val useModalScrimFirst = isSheetRole || (isDialogRole && scrimBacked)
     val inSeparateWindow = rememberIsHostedInSeparateWindow()
+    val overlayDepth = if (inSeparateWindow) 0 else com.euthopiar.ui.components.LocalOverlayDepth.current
     // Never sample Activity-window HazeState across separate OS Dialog/Popup windows (would block
     // ApplyWindowBlurEffect with opaque backdropBaseColor or draw stale/missing window pixels).
     val resolvedHazeState = when {
-        inSeparateWindow -> null
+        inSeparateWindow || isOverVideo -> null
         hazeState != null -> hazeState
         useLocalActiveHaze -> LocalActiveHazeState.current
         else -> null
@@ -411,6 +444,7 @@ fun Modifier.euthopiarGlassCard(
     val canUseLiveAgsl = isLiquidGlass &&
         useLiveRefraction &&
         !inSeparateWindow &&
+        !isOverVideo &&
         uiBlurEnabled &&
         !isLowEnd &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -420,21 +454,33 @@ fun Modifier.euthopiarGlassCard(
         return@composed this.liquidGlassBackdrop(
             shape = shape,
             cornerRadius = cornerRadius,
-            preset = if (isDialogRole) LiquidGlassPreset.FLOATING_CHROME else LiquidGlassPreset.COMPACT_PILL,
+            preset = if (isDialogRole || isSheetRole) LiquidGlassPreset.FLOATING_CHROME else LiquidGlassPreset.COMPACT_PILL,
             pressProgress = pressProgress
         )
     }
 
-    val fallback = if (inSeparateWindow && uiBlurEnabled && !isLowEnd && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (isLiquidGlass && isDialogRole) {
-            EuthopiarLiquidGlassTokens.dialogWindowFill(isAmoled = resolvedAmoled, blurEnabled = true)
-        } else {
-            EuthopiarGlassTokens.sheetWindowFill(isAmoled = resolvedAmoled, blurEnabled = true)
+    val fallback = when {
+        isOverVideo -> EuthopiarSlideUpTokens.overVideoFallbackFill(resolvedAmoled)
+        isSheetRole && inSeparateWindow && uiBlurEnabled && !isLowEnd && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            EuthopiarGlassTokens.resolveSheetContainerColor(isLiquidGlass, resolvedAmoled, true)
+        isSheetRole -> EuthopiarSlideUpTokens.sheetFallbackFill(resolvedAmoled)
+        useModalScrimFirst && inSeparateWindow && uiBlurEnabled && !isLowEnd && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (isLiquidGlass) EuthopiarLiquidGlassTokens.dialogWindowFill(resolvedAmoled, true)
+            else EuthopiarDialogTokens.FrostedDialogGlazeDark.let {
+                if (resolvedAmoled) EuthopiarDialogTokens.FrostedDialogGlazeAmoled else it
+            }
         }
-    } else {
-        EuthopiarGlassTokens.fallbackFill(resolvedAmoled)
+        useModalScrimFirst -> EuthopiarDialogTokens.dialogFallbackFill(resolvedAmoled)
+        inSeparateWindow && uiBlurEnabled && !isLowEnd && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (isLiquidGlass && isDialogRole) {
+                EuthopiarLiquidGlassTokens.dialogWindowFill(isAmoled = resolvedAmoled, blurEnabled = true)
+            } else {
+                EuthopiarGlassTokens.sheetWindowFill(isAmoled = resolvedAmoled, blurEnabled = true)
+            }
+        }
+        else -> EuthopiarGlassTokens.fallbackFill(resolvedAmoled)
     }
-    val canBlur = uiBlurEnabled && !isLowEnd && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && resolvedHazeState != null
+    val canBlur = uiBlurEnabled && !isLowEnd && !isOverVideo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && resolvedHazeState != null
     val resolvedBorderWidth = if (useSpecularBrush && borderWidth <= EuthopiarGlassTokens.HairlineWidth) {
         0.85.dp
     } else {
@@ -450,13 +496,22 @@ fun Modifier.euthopiarGlassCard(
                         canDrawArea = canDrawAreaFilter
                     }
                     backgroundColor = EuthopiarGlassTokens.backdropBaseColor(resolvedAmoled)
-                    this.blurRadius = when {
-                        isLiquidGlass && isDialogRole -> EuthopiarLiquidGlassTokens.DialogCrystalBlurRadius
+                    val baseBlur = when {
+                        isLiquidGlass && (isDialogRole || isSheetRole) -> EuthopiarLiquidGlassTokens.DialogCrystalBlurRadius
                         isLiquidGlass -> EuthopiarLiquidGlassTokens.OverlayCrystalBlurRadius
                         else -> blurRadius
                     }
+                    this.blurRadius = if (useModalScrimFirst && overlayDepth > 0) {
+                        minOf(baseBlur, EuthopiarDialogTokens.NestedOverlayMaxBlurRadius)
+                    } else {
+                        baseBlur
+                    }
                     tints = when {
-                        isLiquidGlass && isDialogRole -> EuthopiarLiquidGlassTokens.dialogHazeTints(resolvedAmoled)
+                        isSheetRole && isLiquidGlass -> EuthopiarLiquidGlassTokens.sheetHazeTints(resolvedAmoled, overlayDepth)
+                        isSheetRole -> EuthopiarSlideUpTokens.frostedSheetHazeTints(resolvedAmoled, overlayDepth)
+                        useModalScrimFirst && isLiquidGlass -> EuthopiarLiquidGlassTokens.dialogHazeTints(resolvedAmoled, overlayDepth)
+                        useModalScrimFirst -> EuthopiarDialogTokens.frostedDialogHazeTints(resolvedAmoled, overlayDepth)
+                        isLiquidGlass && isDialogRole -> EuthopiarLiquidGlassTokens.dialogHazeTints(resolvedAmoled, overlayDepth = 0)
                         isLiquidGlass -> EuthopiarLiquidGlassTokens.crystalHazeTints(
                             isAmoled = resolvedAmoled,
                             variant = LiquidGlassVariant.DARK_CRYSTAL,
@@ -468,8 +523,9 @@ fun Modifier.euthopiarGlassCard(
                         )
                     }
                     noiseFactor = when {
-                        isLiquidGlass && isDialogRole -> EuthopiarLiquidGlassTokens.DialogCrystalNoiseFactor
+                        isLiquidGlass && (isDialogRole || isSheetRole) -> EuthopiarLiquidGlassTokens.DialogCrystalNoiseFactor
                         isLiquidGlass -> EuthopiarLiquidGlassTokens.CrystalNoiseFactor
+                        useModalScrimFirst -> EuthopiarDialogTokens.DialogFrostNoiseFactor
                         else -> EuthopiarGlassTokens.AppleFrostNoiseFactor
                     }
                     fallbackTint = HazeTint(fallback)
@@ -480,15 +536,19 @@ fun Modifier.euthopiarGlassCard(
         )
         .then(
             if (isLiquidGlass) {
-                if (isDialogRole) {
-                    Modifier.liquidGlassDialogEdgeOverlay(
+                when {
+                    isSheetRole || drawTopRimOnly -> Modifier.liquidGlassSheetTopRim(
+                        isAmoled = resolvedAmoled,
+                        lightState = LocalLiquidLightState.current,
+                        shape = shape
+                    )
+                    isDialogRole -> Modifier.liquidGlassDialogEdgeOverlay(
                         shape = shape,
                         isAmoled = resolvedAmoled,
                         lightState = LocalLiquidLightState.current,
                         isSeparateWindow = inSeparateWindow
                     )
-                } else {
-                    Modifier.liquidGlassButtonEdgeOverlay(
+                    else -> Modifier.liquidGlassButtonEdgeOverlay(
                         shape = shape,
                         isAmoled = resolvedAmoled,
                         pressProgress = pressProgress,

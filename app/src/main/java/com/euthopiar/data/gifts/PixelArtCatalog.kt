@@ -265,6 +265,7 @@ object PixelArtCatalog {
         mapOf(
             CosmeticSlot.AVATAR_PRESET to avatars,
             CosmeticSlot.PIXEL_BANNER to banners,
+            CosmeticSlot.APP_ICON to com.euthopiar.data.icons.AppIconManager.bundledAppIconDescriptors(),
         )
     }
 

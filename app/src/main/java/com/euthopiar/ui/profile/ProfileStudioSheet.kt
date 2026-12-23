@@ -101,28 +101,24 @@ import com.euthopiar.data.profile.ProfileType
 import com.euthopiar.data.profile.UserProfile
 import com.euthopiar.data.profile.defaultAvatarPresets
 import com.euthopiar.data.profile.hashPin
+import com.euthopiar.ui.components.EuthopiarSlideUpSheet
 import com.euthopiar.ui.theme.AppFontFamily
 import com.euthopiar.ui.theme.AppGlassTypography
-import com.euthopiar.ui.theme.ApplyWindowBlurEffect
 import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
+import com.euthopiar.ui.theme.EuthopiarSlideUpTokens
 import com.euthopiar.ui.theme.GoldAccent
 import com.euthopiar.ui.theme.LocalAmoledMode
 import com.euthopiar.ui.theme.LocalReduceMotion
-import com.euthopiar.ui.theme.LocalUiBlurEnabled
 import com.euthopiar.ui.theme.Motion
 import com.euthopiar.ui.theme.ShapeCard
 import com.euthopiar.ui.theme.ShapeFull
 import com.euthopiar.ui.theme.ShapeL
 import com.euthopiar.ui.theme.ShapeM
-import com.euthopiar.ui.theme.ShapeSheet
-import com.euthopiar.ui.theme.adaptiveHorizontalSafePadding
 import com.euthopiar.ui.theme.euthopiarGlassCard
-import com.euthopiar.ui.theme.isLowEndHardware
 import com.euthopiar.ui.theme.pressable
-import com.euthopiar.ui.theme.rememberWindowDimensions
 import com.euthopiar.ui.theme.tabularNumbers
 import kotlinx.coroutines.launch
 
@@ -205,405 +201,221 @@ fun ProfileStudioSheet(
         plainPin != initialPlainPin
 
     val coroutineScope = rememberCoroutineScope()
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-    val initialOffsetPx = if (reduceMotion) 0f else (screenHeightPx * 1.15f).coerceAtLeast(2400f)
+    var bypassUnsavedGuard by remember { mutableStateOf(false) }
 
-    val sheetAnimOffsetY = remember { Animatable(initialOffsetPx) }
-    val scrimAnimAlpha = remember { Animatable(if (reduceMotion) EuthopiarGlassTokens.ScrimAlpha else 0f) }
-    var isClosingSheet by remember { mutableStateOf(false) }
-    val velocityTracker = remember { VelocityTracker() }
-
-    LaunchedEffect(Unit) {
-        if (!reduceMotion && !isClosingSheet) {
-            launch {
-                scrimAnimAlpha.animateTo(
-                    targetValue = EuthopiarGlassTokens.ScrimAlpha,
-                    animationSpec = tween(durationMillis = Motion.DurationEnter, easing = Motion.EaseOutQuint)
-                )
+    EuthopiarSlideUpSheet(
+        onDismiss = onDismiss,
+        modifier = modifier.heightIn(max = 560.dp),
+        heightRatio = 0.90f,
+        maxWidth = EuthopiarSlideUpTokens.MaxWidth,
+        paneTitleText = if (existingProfile != null) "Edit profile" else "New profile",
+        useSeparateWindow = true,
+        onDismissAttempt = {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            if (!bypassUnsavedGuard && hasUnsavedChanges) {
+                showDiscardConfirm = true
+                true
+            } else {
+                false
             }
-            sheetAnimOffsetY.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = Motion.DurationSheetEnter, easing = Motion.EaseOutQuint)
-            )
-        } else {
-            scrimAnimAlpha.snapTo(EuthopiarGlassTokens.ScrimAlpha)
-            sheetAnimOffsetY.snapTo(0f)
         }
-    }
-
-    fun animateDismiss(initialVelocity: Float = 0f, onComplete: () -> Unit) {
-        if (isClosingSheet) return
-        isClosingSheet = true
-        focusManager.clearFocus()
-        keyboardController?.hide()
-        coroutineScope.launch {
-            if (!reduceMotion) {
-                val exitTarget = (screenHeightPx * 1.15f).coerceAtLeast(2400f)
-                val scrimJob = launch {
-                    scrimAnimAlpha.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(durationMillis = Motion.DurationExit, easing = LinearEasing)
-                    )
-                }
-                val sheetJob = launch {
-                    if (initialVelocity > 0f) {
-                        sheetAnimOffsetY.animateTo(
-                            targetValue = exitTarget,
-                            initialVelocity = initialVelocity,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        )
-                    } else {
-                        sheetAnimOffsetY.animateTo(
-                            targetValue = exitTarget,
-                            animationSpec = tween(durationMillis = Motion.DurationSheetExit, easing = Motion.DrawerCurve)
-                        )
-                    }
-                }
-                scrimJob.join()
-                sheetJob.join()
+    ) { sheetScope ->
+        fun handleSave() {
+            val trimmedName = name.trim()
+            if (trimmedName.isEmpty()) {
+                validationError = "Enter a name"
+                return
             }
-            onComplete()
-        }
-    }
 
-    fun attemptDismiss(initialVelocity: Float = 0f) {
-        if (isClosingSheet) return
-        if (hasUnsavedChanges) {
-            showDiscardConfirm = true
-        } else {
-            animateDismiss(initialVelocity = initialVelocity) { onDismiss() }
-        }
-    }
+            val isDuplicate = existingProfiles.any {
+                it.id != existingProfile?.id && it.name.trim().equals(trimmedName, ignoreCase = true)
+            }
+            if (isDuplicate) {
+                validationError = "That name is already taken"
+                return
+            }
 
-    BackHandler {
-        attemptDismiss()
-    }
-
-    fun handleSave() {
-        val trimmedName = name.trim()
-        if (trimmedName.isEmpty()) {
-            validationError = "Enter a name"
-            return
+            validationError = null
+            isSaving = true
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            bypassUnsavedGuard = true
+            sheetScope.dismiss {
+                onSave(trimmedName, selectedAvatarId, selectedRole, isKids, plainPin, pinHash, selectedBannerKey)
+            }
         }
 
-        val isDuplicate = existingProfiles.any {
-            it.id != existingProfile?.id && it.name.trim().equals(trimmedName, ignoreCase = true)
-        }
-        if (isDuplicate) {
-            validationError = "That name is already taken"
-            return
-        }
-
-        validationError = null
-        isSaving = true
-        animateDismiss {
-            onSave(trimmedName, selectedAvatarId, selectedRole, isKids, plainPin, pinHash, selectedBannerKey)
-        }
-    }
-
-    Dialog(
-        onDismissRequest = { attemptDismiss() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnClickOutside = false,
-            dismissOnBackPress = true
-        )
-    ) {
-        com.euthopiar.ui.components.RegisterSeparateOverlayWindow()
-        ApplyWindowBlurEffect(dismissing = isClosingSheet)
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize()
+        Column(
+            modifier = Modifier.fillMaxWidth()
         ) {
-            val fullHeightPx = constraints.maxHeight.toFloat()
-            val effectiveTargetExit = (fullHeightPx * 1.15f).coerceAtLeast(screenHeightPx)
-
-            Box(
+            // 1. Header Area
+            Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .drawBehind {
-                        drawRect(Color.Black.copy(alpha = scrimAnimAlpha.value))
-                    }
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { attemptDismiss() }
-                    ),
-                contentAlignment = Alignment.BottomCenter
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.spacing24)
             ) {
-                val windowDims = rememberWindowDimensions()
-                val sheetBlurEnabled = LocalUiBlurEnabled.current && !LocalContext.current.isLowEndHardware()
-                Box(
-                    modifier = modifier
-                        .adaptiveHorizontalSafePadding(includeRailClearance = false)
-                        .widthIn(max = 600.dp)
-                        .fillMaxWidth()
-                        .fillMaxHeight(if (windowDims.isCompactHeight) 0.94f else 0.90f)
-                        .graphicsLayer {
-                            translationY = sheetAnimOffsetY.value
-                        }
-                        .euthopiarGlassCard(
-                            shape = ShapeSheet,
-                            blurRadius = EuthopiarGlassTokens.BlurRadius,
-                            useSpecularBrush = true
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
-                        .statusBarsPadding()
-                        .imePadding()
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        // 1. Drag Handle & Header Area
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .pointerInput(Unit) {
-                                    detectVerticalDragGestures(
-                                        onDragStart = {
-                                            velocityTracker.resetTracking()
-                                        },
-                                        onVerticalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            if (isClosingSheet) return@detectVerticalDragGestures
-                                            velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                            val newY = (sheetAnimOffsetY.value + dragAmount).coerceAtLeast(0f)
-                                            coroutineScope.launch {
-                                                sheetAnimOffsetY.snapTo(newY)
-                                                val dragProgress = (newY / (effectiveTargetExit * 0.40f)).coerceIn(0f, 1f)
-                                                scrimAnimAlpha.snapTo((1f - dragProgress) * EuthopiarGlassTokens.ScrimAlpha)
-                                            }
-                                        },
-                                        onDragEnd = {
-                                            if (isClosingSheet) return@detectVerticalDragGestures
-                                            val velocityY = velocityTracker.calculateVelocity().y
-                                            val dismissThresholdPx = with(density) { 110.dp.toPx() }
-                                            if (sheetAnimOffsetY.value > dismissThresholdPx || velocityY > 1200f) {
-                                                attemptDismiss(initialVelocity = velocityY.coerceAtLeast(0f))
-                                            } else {
-                                                coroutineScope.launch {
-                                                    launch {
-                                                        sheetAnimOffsetY.animateTo(
-                                                            targetValue = 0f,
-                                                            animationSpec = if (reduceMotion) snap() else EuthopiarMotionTokens.SpringSheet
-                                                        )
-                                                    }
-                                                    launch {
-                                                        scrimAnimAlpha.animateTo(
-                                                            targetValue = EuthopiarGlassTokens.ScrimAlpha,
-                                                            animationSpec = tween(durationMillis = Motion.DurationEnter, easing = Motion.EaseOutQuint)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        onDragCancel = {
-                                            if (isClosingSheet) return@detectVerticalDragGestures
-                                            coroutineScope.launch {
-                                                launch {
-                                                    sheetAnimOffsetY.animateTo(
-                                                        targetValue = 0f,
-                                                        animationSpec = if (reduceMotion) snap() else EuthopiarMotionTokens.SpringSheet
-                                                    )
-                                                }
-                                                launch {
-                                                    scrimAnimAlpha.animateTo(
-                                                        targetValue = EuthopiarGlassTokens.ScrimAlpha,
-                                                        animationSpec = tween(durationMillis = Motion.DurationEnter, easing = Motion.EaseOutQuint)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                                .padding(horizontal = Dimens.spacing24)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = Dimens.spacing12, bottom = Dimens.spacing12),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = Dimens.dragHandleWidth, height = Dimens.dragHandleHeight)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.30f))
-                                )
-                            }
+                Text(
+                    text = if (existingProfile != null) "Edit profile" else "New profile",
+                    style = TextStyle(
+                        fontFamily = AppFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 26.sp,
+                        lineHeight = 30.sp,
+                        letterSpacing = (-0.02).sp,
+                        color = Color.White
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-                            Text(
-                                text = if (existingProfile != null) "Edit profile" else "New profile",
-                                style = TextStyle(
-                                    fontFamily = AppFontFamily,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 26.sp,
-                                    lineHeight = 30.sp,
-                                    letterSpacing = (-0.02).sp,
-                                    color = Color.White
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                Spacer(modifier = Modifier.height(Dimens.spacing4))
 
-                            Spacer(modifier = Modifier.height(Dimens.spacing4))
+                Text(
+                    text = if (existingProfile != null) existingProfile.name else "Customize avatar and preferences",
+                    style = AppGlassTypography.caption,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-                            Text(
-                                text = if (existingProfile != null) existingProfile.name else "Customize avatar and preferences",
-                                style = AppGlassTypography.caption,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            Spacer(modifier = Modifier.height(Dimens.spacing16))
-                        }
-
-                        // 2. Scrollable Middle Body
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = Dimens.spacing24)
-                        ) {
-                            ProfileStudioLivePreviewCard(
-                                name = name,
-                                selectedAvatarId = selectedAvatarId,
-                                selectedBannerKey = selectedBannerKey,
-                                isKids = isKids,
-                                selectedRole = selectedRole,
-                                isPinSet = isPinSet,
-                                reduceMotion = reduceMotion,
-                            )
-
-                            Spacer(modifier = Modifier.height(Dimens.spacing24))
-
-                            ProfileStudioAvatarAndBannerRails(
-                                entitlements = entitlements,
-                                defaultAvatarPresets = defaultAvatarPresets,
-                                hiddenDefaultAvatars = hiddenDefaultAvatars,
-                                selectedAvatarId = selectedAvatarId,
-                                selectedBannerKey = selectedBannerKey,
-                                customizeAvatarRow = customizeAvatarRow,
-                                onToggleCustomizeAvatarRow = { customizeAvatarRow = !customizeAvatarRow },
-                                onRestoreDefaultAvatars = {
-                                    coroutineScope.launch {
-                                        preferencesRepository.resetHiddenDefaultAvatars()
-                                    }
-                                },
-                                onLaunchGallery = { galleryLauncher.launch("image/*") },
-                                onHideDefaultAvatar = { id ->
-                                    coroutineScope.launch {
-                                        preferencesRepository.setDefaultAvatarHidden(id, true)
-                                    }
-                                },
-                                onSelectAvatar = { id ->
-                                    selectedAvatarId = id
-                                    validationError = null
-                                    avatarError = null
-                                },
-                                onSelectBanner = { key -> selectedBannerKey = key },
-                                onRequestTransfer = { slot, key, msg ->
-                                    pendingTransferPrompt = Triple(slot, key, msg)
-                                },
-                                profileManager = profileManager,
-                                existingProfileId = existingProfile?.id,
-                                avatarError = avatarError,
-                            )
-
-                            Spacer(modifier = Modifier.height(Dimens.spacing24))
-
-                            ProfileStudioNameFieldSection(
-                                name = name,
-                                onNameChange = {
-                                    if (it.length <= 20) {
-                                        name = it
-                                        if (validationError != null) validationError = null
-                                    }
-                                },
-                                onClearName = {
-                                    name = ""
-                                    validationError = null
-                                },
-                                isNameFocused = isNameFocused,
-                                onFocusChanged = { isNameFocused = it },
-                                validationError = validationError,
-                            )
-
-                            Spacer(modifier = Modifier.height(Dimens.spacing24))
-
-                            ProfileStudioRoleSelectorSection(
-                                selectedRole = selectedRole,
-                                roleDropdownExpanded = roleDropdownExpanded,
-                                onToggleDropdown = { roleDropdownExpanded = !roleDropdownExpanded },
-                                onDismissDropdown = { roleDropdownExpanded = false },
-                                onSelectRole = { roleOption ->
-                                    selectedRole = roleOption
-                                    isKids = (roleOption == ProfileType.KIDS)
-                                    roleDropdownExpanded = false
-                                },
-                                reduceMotion = reduceMotion,
-                            )
-
-                            Spacer(modifier = Modifier.height(Dimens.spacing24))
-
-                            ProfileStudioTogglesSection(
-                                isKids = isKids,
-                                onKidsChange = { checked ->
-                                    isKids = checked
-                                    selectedRole = if (checked) ProfileType.KIDS else ProfileType.STANDARD
-                                },
-                                isPinSet = isPinSet,
-                                onPinToggle = { checked ->
-                                    if (checked) {
-                                        showPinCreator = true
-                                    } else {
-                                        pinHash = null
-                                        plainPin = null
-                                    }
-                                },
-                                onChangePin = { showPinCreator = true },
-                                onRemovePin = {
-                                    pinHash = null
-                                    plainPin = null
-                                },
-                                reduceMotion = reduceMotion,
-                                showCosmeticsTease = !entitlements.hasAnyCosmetics && com.euthopiar.core.BuildConfig.IS_SIDELOAD_BUILD,
-                                previewProfileName = name.ifBlank { existingProfile?.name ?: "Your Profile" },
-                                onExploreGiftBox = {
-                                    animateDismiss {
-                                        com.euthopiar.data.gifts.GiftManager
-                                            .getInstance(context)
-                                            .requestOpenGiftBox(null)
-                                    }
-                                },
-                            )
-
-                            Spacer(modifier = Modifier.height(Dimens.spacing16))
-                        }
-
-                        // 7. Pinned Footer
-                        ProfileStudioPinnedFooter(
-                            isEditing = existingProfile != null,
-                            isSaving = isSaving,
-                            canDelete = canDelete,
-                            onSave = ::handleSave,
-                            onDeleteClick = { showDeleteConfirm = true },
-                        )
-                    }
-                }
+                Spacer(modifier = Modifier.height(Dimens.spacing16))
             }
+
+            // 2. Scrollable Middle Body
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Dimens.spacing24)
+            ) {
+                ProfileStudioLivePreviewCard(
+                    name = name,
+                    selectedAvatarId = selectedAvatarId,
+                    selectedBannerKey = selectedBannerKey,
+                    isKids = isKids,
+                    selectedRole = selectedRole,
+                    isPinSet = isPinSet,
+                    reduceMotion = reduceMotion,
+                )
+
+                Spacer(modifier = Modifier.height(Dimens.spacing24))
+
+                ProfileStudioAvatarAndBannerRails(
+                    entitlements = entitlements,
+                    defaultAvatarPresets = defaultAvatarPresets,
+                    hiddenDefaultAvatars = hiddenDefaultAvatars,
+                    selectedAvatarId = selectedAvatarId,
+                    selectedBannerKey = selectedBannerKey,
+                    customizeAvatarRow = customizeAvatarRow,
+                    onToggleCustomizeAvatarRow = { customizeAvatarRow = !customizeAvatarRow },
+                    onRestoreDefaultAvatars = {
+                        coroutineScope.launch {
+                            preferencesRepository.resetHiddenDefaultAvatars()
+                        }
+                    },
+                    onLaunchGallery = { galleryLauncher.launch("image/*") },
+                    onHideDefaultAvatar = { id ->
+                        coroutineScope.launch {
+                            preferencesRepository.setDefaultAvatarHidden(id, true)
+                        }
+                    },
+                    onSelectAvatar = { id ->
+                        selectedAvatarId = id
+                        validationError = null
+                        avatarError = null
+                    },
+                    onSelectBanner = { key -> selectedBannerKey = key },
+                    onRequestTransfer = { slot, key, msg ->
+                        pendingTransferPrompt = Triple(slot, key, msg)
+                    },
+                    profileManager = profileManager,
+                    existingProfileId = existingProfile?.id,
+                    avatarError = avatarError,
+                )
+
+                Spacer(modifier = Modifier.height(Dimens.spacing24))
+
+                ProfileStudioNameFieldSection(
+                    name = name,
+                    onNameChange = {
+                        if (it.length <= 20) {
+                            name = it
+                            if (validationError != null) validationError = null
+                        }
+                    },
+                    onClearName = {
+                        name = ""
+                        validationError = null
+                    },
+                    isNameFocused = isNameFocused,
+                    onFocusChanged = { isNameFocused = it },
+                    validationError = validationError,
+                )
+
+                Spacer(modifier = Modifier.height(Dimens.spacing24))
+
+                ProfileStudioRoleSelectorSection(
+                    selectedRole = selectedRole,
+                    roleDropdownExpanded = roleDropdownExpanded,
+                    onToggleDropdown = { roleDropdownExpanded = !roleDropdownExpanded },
+                    onDismissDropdown = { roleDropdownExpanded = false },
+                    onSelectRole = { roleOption ->
+                        selectedRole = roleOption
+                        isKids = (roleOption == ProfileType.KIDS)
+                        roleDropdownExpanded = false
+                    },
+                    reduceMotion = reduceMotion,
+                )
+
+                Spacer(modifier = Modifier.height(Dimens.spacing24))
+
+                ProfileStudioTogglesSection(
+                    isKids = isKids,
+                    onKidsChange = { checked ->
+                        isKids = checked
+                        selectedRole = if (checked) ProfileType.KIDS else ProfileType.STANDARD
+                    },
+                    isPinSet = isPinSet,
+                    onPinToggle = { checked ->
+                        if (checked) {
+                            showPinCreator = true
+                        } else {
+                            pinHash = null
+                            plainPin = null
+                        }
+                    },
+                    onChangePin = { showPinCreator = true },
+                    onRemovePin = {
+                        pinHash = null
+                        plainPin = null
+                    },
+                    reduceMotion = reduceMotion,
+                    showCosmeticsTease = !entitlements.hasAnyCosmetics && com.euthopiar.core.BuildConfig.IS_SIDELOAD_BUILD,
+                    previewProfileName = name.ifBlank { existingProfile?.name ?: "Your Profile" },
+                    onExploreGiftBox = {
+                        bypassUnsavedGuard = true
+                        sheetScope.dismiss {
+                            com.euthopiar.data.gifts.GiftManager
+                                .getInstance(context)
+                                .requestOpenGiftBox(null)
+                        }
+                    },
+                )
+
+                Spacer(modifier = Modifier.height(Dimens.spacing16))
+            }
+
+            // 7. Pinned Footer
+            ProfileStudioPinnedFooter(
+                isEditing = existingProfile != null,
+                isSaving = isSaving,
+                canDelete = canDelete,
+                onSave = ::handleSave,
+                onDeleteClick = { showDeleteConfirm = true },
+            )
         }
     }
 
@@ -660,7 +472,8 @@ fun ProfileStudioSheet(
             isDestructive = true,
             onConfirm = {
                 showDeleteConfirm = false
-                animateDismiss { onDelete() }
+                bypassUnsavedGuard = true
+                onDelete()
             },
             onDismiss = { showDeleteConfirm = false }
         )
@@ -676,7 +489,8 @@ fun ProfileStudioSheet(
             onDismiss = { showDiscardConfirm = false },
             onCancelAction = {
                 showDiscardConfirm = false
-                animateDismiss { onDismiss() }
+                bypassUnsavedGuard = true
+                onDismiss()
             }
         )
     }
@@ -1905,7 +1719,6 @@ private fun ProfileStudioPinnedFooter(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
             .padding(horizontal = Dimens.spacing24)
     ) {
         HairlineDivider()

@@ -683,12 +683,11 @@ fun OpenSettingsToggleRow(
                 }
             }
 
-            // Right Toggle Column
-            CustomGlassToggle(
+            // Right Toggle Column (row owns Role.Switch + toggle action — decorative switch avoids double TalkBack!)
+            com.euthopiar.ui.components.EuthopiarSwitch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
-                enabled = enabled,
-                hazeState = hazeState
+                onCheckedChange = null,
+                enabled = enabled
             )
         }
 
@@ -712,74 +711,17 @@ fun CustomGlassToggle(
     enabled: Boolean = true,
     @Suppress("UNUSED_PARAMETER") hazeState: HazeState? = null
 ) {
-    val reduceMotion = LocalReduceMotion.current
-    val isAmoled = LocalAmoledMode.current
-    val density = LocalDensity.current
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-
-    val thumbProgress by rememberGpuToggleProgress(checked)
-    val thumbTravelPx = with(density) { Dimens.spacing20.toPx() }
-
-    val colorSpec = if (reduceMotion) snap<Color>() else tween<Color>(Motion.DurationPopoverEnter, easing = Motion.EaseOutQuint)
-
-    val trackBorderColor by animateColorAsState(
-        targetValue = if (checked) Color.White.copy(alpha = 0.35f) else SettingsTokens.HairlineBorder,
-        animationSpec = colorSpec,
-        label = "trackBorder"
+    com.euthopiar.ui.components.EuthopiarSwitch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        size = com.euthopiar.ui.components.EuthopiarSwitchSize.STANDARD
     )
-
-    val trackBgColor by animateColorAsState(
-        targetValue = when {
-            checked -> Color.White.copy(alpha = 0.72f)
-            isAmoled -> SettingsTokens.GlassFillAmoled
-            else -> SettingsTokens.GlassFillLcd
-        },
-        animationSpec = colorSpec,
-        label = "trackBg"
-    )
-
-    val thumbColor by animateColorAsState(
-        targetValue = if (checked) SettingsTokens.TextDark else Color.White.copy(alpha = 0.48f),
-        animationSpec = colorSpec,
-        label = "thumbColor"
-    )
-
-    Box(
-        modifier = modifier
-            .size(width = 54.dp, height = Dimens.minTouchTarget)
-            .settingsPressable(
-                enabled = enabled,
-                scaleDown = 1f,
-                role = Role.Switch,
-                onClick = { onCheckedChange(!checked) }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = Dimens.spacing48, height = 28.dp)
-                .clip(CircleShape)
-                .background(trackBgColor, CircleShape)
-                .border(SettingsTokens.HairlineWidth, trackBorderColor, CircleShape)
-                .padding(Dimens.spacing4),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        val sign = if (isRtl) -1f else 1f
-                        translationX = sign * thumbProgress * thumbTravelPx
-                    }
-                    .size(Dimens.spacing20)
-                    .clip(CircleShape)
-                    .background(thumbColor)
-            )
-        }
-    }
 }
 
 /**
- * Monochrome Segmented Pill Row (48dp touch target wrappers, 36dp visual pills, 12dp radius).
+ * Monochrome Segmented Control (unified EuthopiarSegmentedControl — enclosed track + sliding pearl plate).
  */
 @Composable
 fun <T> MonochromeSegmentedPillRow(
@@ -791,88 +733,23 @@ fun <T> MonochromeSegmentedPillRow(
     labelProvider: (T) -> String = { it.toString() },
     isAllowed: (T) -> Boolean = { true }
 ) {
-    val haptic = LocalHapticFeedback.current
-    val reduceMotion = LocalReduceMotion.current
-    val isAmoled = LocalAmoledMode.current
-    val colorSpec = if (reduceMotion) snap<Color>() else tween<Color>(Motion.DurationPopoverExit, easing = Motion.EaseOutQuint)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = Dimens.spacing12),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
-    ) {
-        options.forEach { option ->
-            val isCurrentSelected = option == selected
-            val enabled = isAllowed(option)
-
-            val bgColor by animateColorAsState(
-                targetValue = when {
-                    !enabled -> Color.White.copy(alpha = 0.03f)
-                    isCurrentSelected -> Color.White
-                    isAmoled -> SettingsTokens.GlassFillAmoled
-                    else -> SettingsTokens.GlassFillLcd
-                },
-                animationSpec = colorSpec,
-                label = "segBg"
-            )
-
-            val borderColor by animateColorAsState(
-                targetValue = when {
-                    !enabled -> Color.White.copy(alpha = 0.05f)
-                    isCurrentSelected -> Color.White
-                    else -> SettingsTokens.HairlineBorder
-                },
-                animationSpec = colorSpec,
-                label = "segBorder"
-            )
-
-            val textColor by animateColorAsState(
-                targetValue = when {
-                    !enabled -> SettingsTokens.TextWhite30
-                    isCurrentSelected -> SettingsTokens.TextDark
-                    else -> SettingsTokens.TextWhite72
-                },
-                animationSpec = colorSpec,
-                label = "segText"
-            )
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                    .settingsPressable(
-                        enabled = enabled,
-                        role = Role.RadioButton,
-                        onClick = {
-                            if (enabled && !isCurrentSelected) {
-                                try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
-                                onSelected(option)
-                            }
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(Dimens.chipHeight)
-                        .clip(ShapeM)
-                        .background(bgColor, ShapeM)
-                        .border(SettingsTokens.HairlineWidth, borderColor, ShapeM)
-                        .padding(horizontal = Dimens.spacing8),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = labelProvider(option),
-                        style = AppTypography.labelMedium.copy(color = textColor),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+    val mapped = options.map { opt ->
+        com.euthopiar.ui.components.EuthopiarSegmentOption(
+            value = opt,
+            label = labelProvider(opt),
+            enabled = isAllowed(opt)
+        )
     }
+    com.euthopiar.ui.components.EuthopiarSegmentedControl(
+        options = mapped,
+        selectedValue = selected,
+        onSelect = onSelected,
+        modifier = modifier.padding(top = Dimens.spacing12),
+        shape = com.euthopiar.ui.components.EuthopiarSegmentShape.ROUNDED,
+        size = com.euthopiar.ui.components.EuthopiarSegmentSize.REGULAR,
+        equalWidth = true,
+        selectionRole = Role.RadioButton
+    )
 }
 
 /**

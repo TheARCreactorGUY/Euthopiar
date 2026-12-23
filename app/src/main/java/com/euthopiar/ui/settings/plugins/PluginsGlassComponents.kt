@@ -72,6 +72,7 @@ import com.euthopiar.ui.theme.EuthopiarGlassTokens
 import com.euthopiar.ui.theme.EuthopiarLiquidGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
 import com.euthopiar.ui.theme.EuthopiarRadii
+import com.euthopiar.ui.theme.EuthopiarSlideUpTokens
 import com.euthopiar.ui.theme.LiquidGlassVariant
 import com.euthopiar.ui.theme.LocalAmoledMode
 import com.euthopiar.ui.theme.LocalGlassStyle
@@ -154,11 +155,8 @@ fun Modifier.pluginsGlassSurface(
     val canBlur = uiBlurEnabled && !isLowEnd && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hazeState != null
 
     val tintColor = when {
-        isSheetOrDialog && !isLowEnd && uiBlurEnabled && isLiquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (isAmoled) EuthopiarLiquidGlassTokens.GlazeAmoled.copy(alpha = 0.56f)
-            else EuthopiarLiquidGlassTokens.GlazeDark.copy(alpha = 0.48f)
-        }
-        isSheetOrDialog -> EuthopiarGlassTokens.sheetWindowFill(
+        isSheetOrDialog -> EuthopiarGlassTokens.resolveSheetContainerColor(
+            isLiquidGlass = isLiquidGlass,
             isAmoled = isAmoled,
             blurEnabled = uiBlurEnabled && !isLowEnd && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         )
@@ -166,10 +164,7 @@ fun Modifier.pluginsGlassSurface(
         else -> PluginsGlassTokens.GlassFill
     }
     val fallback = if (isSheetOrDialog) {
-        EuthopiarGlassTokens.sheetWindowFill(
-            isAmoled = isAmoled,
-            blurEnabled = uiBlurEnabled && !isLowEnd && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        )
+        EuthopiarSlideUpTokens.sheetFallbackFill(isAmoled)
     } else if (isAmoled) {
         EuthopiarColors.GlassFallbackAmoled
     } else {

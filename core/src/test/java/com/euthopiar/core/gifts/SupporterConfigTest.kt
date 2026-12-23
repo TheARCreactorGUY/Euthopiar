@@ -10,7 +10,8 @@ class SupporterConfigTest {
 
     @Test
     fun urlBuildersReturnCanonicalUrls() {
-        assertEquals("https://buymeacoffee.com/TheARCreactorGUY", SupporterConfig.buildBmacUrl())
+        assertEquals("https://www.patreon.com/Euthopiar", SupporterConfig.buildPatreonUrl())
+        assertEquals("", SupporterConfig.buildBmacUrl())
         assertEquals("https://ko-fi.com/thearcreactorguy", SupporterConfig.buildKofiUrl())
         assertEquals("https://github.com/sponsors/TheARCreactorGUY", SupporterConfig.buildGithubSponsorsUrl())
         assertFalse(SupporterConfig.isRazorpayConfigured())
@@ -68,11 +69,9 @@ class SupporterConfigTest {
     fun defaultProvidersExposeVerifiedPaymentMethods() {
         val byId = SupporterConfig.DEFAULT_PROVIDERS.associateBy { it.id }
         assertEquals(listOf("paypal"), byId.getValue("kofi").paymentMethods)
-        assertEquals(listOf("visa", "mastercard", "amex", "discover", "link"), byId.getValue("bmac").paymentMethods)
+        assertEquals(listOf("visa", "mastercard", "amex", "discover", "paypal"), byId.getValue("patreon").paymentMethods)
         assertEquals(listOf("visa", "mastercard", "amex", "discover"), byId.getValue("github").paymentMethods)
-        assertEquals(listOf("upi", "visa", "mastercard", "rupay"), byId.getValue("razorpay").paymentMethods)
-        // Razorpay disabled by default until URL is set
-        assertEquals(listOf("kofi", "bmac", "github"), SupporterConfig.activeDefaultProviders().map { it.id })
+        assertEquals(listOf("kofi", "patreon", "github"), SupporterConfig.activeDefaultProviders().map { it.id })
     }
 
     @Test
@@ -80,9 +79,9 @@ class SupporterConfigTest {
         val merged = SupporterConfig.mergeRemoteProviders(
             listOf(
                 SupportProviderSpec(
-                    id = "bmac",
-                    name = "Buy Me a Coffee",
-                    url = "https://buymeacoffee.com/TheARCreactorGUY",
+                    id = "patreon",
+                    name = "Patreon",
+                    url = "https://www.patreon.com/Euthopiar",
                     paymentMethods = emptyList(), // should inherit default verified list
                 ),
                 SupportProviderSpec(
@@ -99,9 +98,9 @@ class SupporterConfigTest {
                 ),
             ),
         )
-        assertEquals(listOf("bmac", "stripe"), merged.map { it.id })
-        assertEquals(listOf("visa", "mastercard", "amex", "discover", "link"), merged[0].paymentMethods)
-        assertEquals("bmac", merged[0].brandStyle)
+        assertEquals(listOf("patreon", "stripe"), merged.map { it.id })
+        assertEquals(listOf("visa", "mastercard", "amex", "discover", "paypal"), merged[0].paymentMethods)
+        assertEquals("patreon", merged[0].brandStyle)
         assertEquals(listOf("visa", "link"), merged[1].paymentMethods)
 
         // Fallback safely when remote returns nothing usable

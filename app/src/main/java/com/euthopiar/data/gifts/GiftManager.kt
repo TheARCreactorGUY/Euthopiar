@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -45,7 +46,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.IOException
 
-private val Context.giftsDataStore: DataStore<Preferences> by preferencesDataStore(name = "euthopiar_gifts")
+private val Context.giftsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "euthopiar_gifts",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 val LocalEntitlements = staticCompositionLocalOf { EntitlementSnapshot.EMPTY }
 
@@ -321,6 +325,7 @@ class GiftManager private constructor(private val context: Context) {
                         PixelArtCatalog.clearDecodedCaches()
                     }
                     _entitlements.value = resolved
+                    com.euthopiar.data.icons.AppIconManager.enforceEntitlementIfNeeded(context, resolved)
                     scheduleVaultPrefetchIfNeeded(giftClient, resolved, syncPayload.grants)
                     Result.success(resolved)
                 }
@@ -464,6 +469,8 @@ class GiftManager private constructor(private val context: Context) {
         _lastSyncError.value = null
         SupporterVaultRegistry.bridge.clearVaultCache()
         PixelArtCatalog.clearDecodedCaches()
+        com.euthopiar.data.icons.AppIconManager.clearCachedVaultBitmaps()
+        com.euthopiar.data.icons.AppIconManager.enforceEntitlementIfNeeded(context, EntitlementSnapshot.EMPTY)
         context.giftsDataStore.edit { prefs ->
             prefs.remove(Keys.RECEIPT_USER_ID)
             prefs.remove(Keys.RECEIPT_PAYLOAD_B64)
@@ -510,6 +517,7 @@ class GiftManager private constructor(private val context: Context) {
         val out = LinkedHashSet<String>()
         snapshot.unlockedPixelBanners().forEach { out.add(it.key.trim().lowercase()) }
         snapshot.unlockedAvatars().forEach { out.add(it.key.trim().lowercase()) }
+        snapshot.unlockedAppIcons().forEach { out.add(it.key.trim().lowercase()) }
 
         // Include cosmetics inside unopened packs & pending Tier 2 choice slots so unboxing/picking renders full art
         val bundled by lazy(LazyThreadSafetyMode.NONE) { PixelArtCatalog.allBundledCosmeticDescriptors() }
@@ -572,7 +580,8 @@ class GiftManager private constructor(private val context: Context) {
             grant.entitlements.any { ent ->
                 (ent is GiftEntitlement.CosmeticUnlock &&
                     (ent.slot == CosmeticSlot.AVATAR_PRESET ||
-                        ent.slot == CosmeticSlot.PIXEL_BANNER)) ||
+                        ent.slot == CosmeticSlot.PIXEL_BANNER ||
+                        ent.slot == CosmeticSlot.APP_ICON)) ||
                     (ent is GiftEntitlement.FeatureUnlock &&
                         (ent.key == EntitlementSnapshot.ALL_COSMETICS_ACCESS_FEATURE ||
                             ent.key == EntitlementSnapshot.CREATOR_ALL_ACCESS_FEATURE))

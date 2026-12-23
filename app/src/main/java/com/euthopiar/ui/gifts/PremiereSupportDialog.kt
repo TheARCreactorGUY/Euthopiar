@@ -122,6 +122,7 @@ import com.euthopiar.ui.theme.AppFontFamily
 import com.euthopiar.ui.theme.ApplyWindowBlurEffect
 import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
+import com.euthopiar.ui.theme.EuthopiarDialogTokens
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
 import com.euthopiar.ui.theme.EuthopiarLiquidGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
@@ -153,7 +154,7 @@ private val OkSoft = Color(0xFF34C759).copy(alpha = 0.15f)
 private val OkLine = Color(0xFF34C759).copy(alpha = 0.34f)
 private val WarnAmber = Color(0xFFE5A93C)
 private val KofiCoral = Color(0xFFF57394)
-private val BmacYellow = Color(0xFFFFDD00)
+private val PatreonOrange = Color(0xFFFF424D)
 private val GithubDark = Color(0xFF161B22).copy(alpha = 0.90f)
 
 private val PreviewSceneKeys = listOf(
@@ -399,15 +400,15 @@ fun PremiereSupportOverlayContent(
         }
     }
 
-    val scrimTint = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimTint else Color.Black
-    val scrimAlpha = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimAlpha else EuthopiarGlassTokens.ScrimAlpha
+    val glassStyle = LocalGlassStyle.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val overlayDepth = if (hazeState == null) 0 else com.euthopiar.ui.components.LocalOverlayDepth.current
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .imePadding()
             .zIndex(100f)
-            .background(scrimTint.copy(alpha = scrimAlpha))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -415,8 +416,21 @@ fun PremiereSupportOverlayContent(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        val spotlightRadiusPx = with(density) { maxOf(maxWidth, maxHeight).toPx() * 0.65f }
+        val spotlightBrush = remember(glassStyle, spotlightRadiusPx, overlayDepth) {
+            EuthopiarDialogTokens.spotlightScrimBrush(glassStyle, spotlightRadiusPx, overlayDepth = overlayDepth)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(spotlightBrush)
+        )
         val reservedVertical = if (isReminderMode) 112.dp else 48.dp
-        val dialogHeight = minOf(584.dp, maxHeight - reservedVertical).coerceAtLeast(440.dp)
+        val dialogHeight = EuthopiarDialogTokens.maxDialogHeight(
+            availableHeight = (maxHeight - reservedVertical + 48.dp).coerceAtLeast(320.dp),
+            isCuratedHero = true,
+            imeVisible = false,
+        ).coerceAtMost(584.dp)
 
         Column(
             modifier = Modifier
@@ -441,6 +455,7 @@ fun PremiereSupportOverlayContent(
                         hazeState = hazeState,
                         isAmoled = isAmoled,
                         useSpecularBrush = true,
+                        scrimBacked = true,
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -647,7 +662,7 @@ fun PremiereSupportOverlayContent(
                         style = TextStyle(
                             fontFamily = AppFontFamily,
                             fontSize = 11.5.sp,
-                            color = EuthopiarColors.TextWhite45,
+                            color = EuthopiarColors.TextWhite54,
                         ),
                     )
                 }
@@ -718,7 +733,7 @@ private fun SelectingStateContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -745,10 +760,7 @@ private fun SelectingStateContent(
                 }
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF0B0D14).copy(alpha = 0.48f))
-                        .border(0.6.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                        .size(48.dp)
                         .pressable(
                             scaleDown = EuthopiarMotionTokens.PressScaleCompact,
                             role = Role.Button,
@@ -757,12 +769,21 @@ private fun SelectingStateContent(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close",
-                        tint = EuthopiarColors.TextWhite72,
-                        modifier = Modifier.size(16.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF0B0D14).copy(alpha = 0.64f))
+                            .border(0.6.dp, Color.White.copy(alpha = 0.20f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = EuthopiarColors.TextWhite96,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
 
@@ -887,46 +908,22 @@ private fun SelectingStateContent(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // One-time / Monthly segmented switch with pure white active thumb + depth shadow
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(38.dp)
-                    .clip(ControlShape)
-                    .background(InnerFillDeep)
-                    .border(0.6.dp, EuthopiarColors.HairlineDivider, ControlShape)
-                    .padding(4.dp),
-            ) {
-                val halfWidth = maxWidth / 2
-                val thumbOffset by animateDpAsState(
-                    targetValue = if (isMonthly) halfWidth else 0.dp,
-                    animationSpec = if (reduceMotion) snap() else tween(220, easing = PremiereEase),
-                    label = "billingThumb",
+            // One-time / Monthly concentric Pill segmented control (48dp touch, zero relayout offset!)
+            val billingOptions = remember {
+                listOf(
+                    com.euthopiar.ui.components.EuthopiarSegmentOption(value = false, label = "One-time"),
+                    com.euthopiar.ui.components.EuthopiarSegmentOption(value = true, label = "Monthly"),
                 )
-                Box(
-                    modifier = Modifier
-                        .offset(x = thumbOffset)
-                        .width(halfWidth)
-                        .fillMaxHeight()
-                        .whiteFocusElevation(PillShape, elevation = 4.dp)
-                        .clip(PillShape)
-                        .background(Color.White),
-                )
-                Row(modifier = Modifier.fillMaxSize()) {
-                    BillingSegmentTab(
-                        label = "One-time",
-                        active = !isMonthly,
-                        onClick = { onSelectMonthly(false) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    BillingSegmentTab(
-                        label = "Monthly",
-                        active = isMonthly,
-                        onClick = { onSelectMonthly(true) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
             }
+            com.euthopiar.ui.components.EuthopiarSegmentedControl(
+                options = billingOptions,
+                selectedValue = isMonthly,
+                onSelect = onSelectMonthly,
+                shape = com.euthopiar.ui.components.EuthopiarSegmentShape.PILL,
+                size = com.euthopiar.ui.components.EuthopiarSegmentSize.REGULAR,
+                equalWidth = true,
+                selectionRole = Role.Tab,
+            )
 
             // Tier selector (pure white + depth shadow on active selection)
             if (!isMonthly) {
@@ -1066,10 +1063,9 @@ private fun SelectingStateContent(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        horizontalArrangement = Arrangement.Center,
                     ) {
                         QrTile(resId = R.drawable.qr_kofi, label = "Ko-fi")
-                        QrTile(resId = R.drawable.qr_donation, label = "Buy Me a Coffee")
                     }
                     Text(
                         text = "Scan from another device using your Google email",
@@ -1284,11 +1280,11 @@ private fun ProviderOptionCard(
             metaInk = Color.White
             cardBorder = Color.Transparent
         }
-        "bmac" -> {
-            cardBg = BmacYellow
-            primaryInk = Color(0xFF11141C)
-            metaBg = Color(0xFF11141C).copy(alpha = 0.12f)
-            metaInk = Color(0xFF11141C)
+        "patreon" -> {
+            cardBg = PatreonOrange
+            primaryInk = Color.White
+            metaBg = Color(0xFF0B0D14).copy(alpha = 0.22f)
+            metaInk = Color.White
             cardBorder = Color.Transparent
         }
         "github" -> {
@@ -1427,9 +1423,8 @@ private fun VerifyingStateContent(
 ) {
     val swatchColor = when (provider.brandStyle.lowercase()) {
         "kofi" -> KofiCoral
-        "bmac" -> BmacYellow
+        "patreon" -> PatreonOrange
         "github" -> Color(0xFFEA4AAA)
-        "razorpay" -> OkGreen
         else -> Color.White
     }
     val activeStep = when {
@@ -1625,11 +1620,11 @@ private fun VerifyingStateContent(
                 ) {
                     Text(
                         text = "Check ${checkIndex.coerceAtLeast(1)} of $totalChecks",
-                        style = TextStyle(fontFamily = AppFontFamily, fontSize = 12.sp, color = EuthopiarColors.TextWhite45).tabularNumbers(),
+                        style = TextStyle(fontFamily = AppFontFamily, fontSize = 12.sp, color = EuthopiarColors.TextWhite54).tabularNumbers(),
                     )
                     Text(
                         text = "Auto-sync active",
-                        style = TextStyle(fontFamily = AppFontFamily, fontSize = 12.sp, color = EuthopiarColors.TextWhite45),
+                        style = TextStyle(fontFamily = AppFontFamily, fontSize = 12.sp, color = EuthopiarColors.TextWhite54),
                     )
                 }
             }
@@ -2186,7 +2181,7 @@ private fun GlassInlineField(
         if (value.isEmpty()) {
             Text(
                 text = placeholder,
-                style = TextStyle(fontFamily = AppFontFamily, fontSize = 12.5.sp, color = EuthopiarColors.TextWhite45),
+                style = TextStyle(fontFamily = AppFontFamily, fontSize = 12.5.sp, color = EuthopiarColors.TextWhite54),
                 maxLines = 1,
             )
         }

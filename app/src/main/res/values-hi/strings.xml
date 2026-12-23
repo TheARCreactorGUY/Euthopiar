@@ -777,7 +777,9 @@
     <string name="support_provider_razorpay_subtitle">भारत · UPI, GPay, PhonePe, Paytm और कार्ड</string>
     <string name="support_provider_razorpay_soon">जल्द आ रहा है — UPI और भारतीय कार्ड</string>
     <string name="support_copy_email_hint">साइन-इन ईमेल: %1$s</string>
-    <string name="support_claim_id_hint">सपोर्ट ID, Ko-fi tx या Razorpay ID (pay_...)</string>
+    <string name="support_provider_patreon_title">Patreon</string>
+    <string name="support_provider_patreon_subtitle">ग्लोबल · कार्ड, PayPal और सदस्यता</string>
+    <string name="support_claim_id_hint">Ko-fi tx ID, Patreon ID या GitHub हैंडल</string>
 
     <!-- Home Screen Catalog & Widget Localization (Issue #52) -->
     <string name="action_see_all">सभी देखें</string>

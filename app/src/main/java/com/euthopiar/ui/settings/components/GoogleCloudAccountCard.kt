@@ -22,10 +22,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,7 +76,10 @@ import java.util.concurrent.TimeUnit
 
 @Composable
 fun GoogleCloudAccountCard(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    embeddedInSlab: Boolean = false,
+    emailMasked: Boolean = false,
+    onToggleEmailMask: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -139,8 +145,10 @@ fun GoogleCloudAccountCard(
         EuthopiarColors.SurfaceLow.copy(alpha = 0.80f)
     }
 
-    Box(
-        modifier = modifier
+    val containerModifier = if (embeddedInSlab) {
+        modifier.fillMaxWidth()
+    } else {
+        modifier
             .fillMaxWidth()
             .clip(ShapeL)
             .background(surfaceBg)
@@ -149,34 +157,36 @@ fun GoogleCloudAccountCard(
                 color = EuthopiarColors.HairlineBorder,
                 shape = ShapeL
             )
-    ) {
+    }
+
+    Box(modifier = containerModifier) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(Dimens.spacing16)
+                .padding(
+                    horizontal = if (embeddedInSlab) Dimens.spacing16 else Dimens.spacing16,
+                    vertical = if (embeddedInSlab) 8.dp else Dimens.spacing16
+                )
         ) {
             if (session == null) {
-            // Unlinked State: Connect Google Account Card
+            // Unlinked State: Connect Google Account Row
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = Dimens.minTouchTarget),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(Dimens.spacing48)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(EuthopiarColors.SurfaceSubtle)
-                        .border(
-                            width = Dimens.HairlineWidth,
-                            color = EuthopiarColors.HairlineBorder,
-                            shape = RoundedCornerShape(14.dp)
-                        ),
+                        .size(if (embeddedInSlab) 32.dp else Dimens.spacing48)
+                        .clip(if (embeddedInSlab) CircleShape else RoundedCornerShape(14.dp))
+                        .background(EuthopiarColors.SurfaceSubtle),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_google_logo),
                         contentDescription = "Google",
-                        modifier = Modifier.size(Dimens.iconL)
+                        modifier = Modifier.size(if (embeddedInSlab) 18.dp else Dimens.iconL)
                     )
                 }
 
@@ -186,19 +196,20 @@ fun GoogleCloudAccountCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = "Google Cloud Sync",
+                        text = if (embeddedInSlab) "Not signed in" else "Google Cloud Sync",
                         style = AppTypography.titleSmall.copy(
+                            fontSize = if (embeddedInSlab) 13.5.sp else 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = EuthopiarColors.TextWhite96
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(Dimens.spacing4))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Sync continue watching, watchlist, playlists & settings",
+                        text = if (embeddedInSlab) "Sign in to sync watchlist & settings" else "Sync continue watching, watchlist, playlists & settings",
                         style = AppGlassTypography.caption,
-                        maxLines = 2,
+                        maxLines = if (embeddedInSlab) 1 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -267,6 +278,9 @@ fun GoogleCloudAccountCard(
                     syncRotationDegrees = syncRotation.value,
                     isExpanded = isExpanded,
                     reduceMotion = reduceMotion,
+                    embeddedInSlab = embeddedInSlab,
+                    emailMasked = emailMasked,
+                    onToggleEmailMask = onToggleEmailMask,
                     onSyncNow = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         scope.launch {
@@ -359,10 +373,153 @@ private fun GoogleCloudLinkedHeaderRow(
     syncRotationDegrees: Float,
     isExpanded: Boolean,
     reduceMotion: Boolean,
+    embeddedInSlab: Boolean,
+    emailMasked: Boolean,
+    onToggleEmailMask: (() -> Unit)?,
     onSyncNow: () -> Unit,
     onToggleExpanded: () -> Unit,
 ) {
     val context = LocalContext.current
+    val rawEmail = currentSession.email ?: "Cloud sync active"
+    val displayedEmail = remember(rawEmail, emailMasked) {
+        if (emailMasked) maskEmailForPrivacy(rawEmail) else rawEmail
+    }
+
+    if (embeddedInSlab) {
+        // Calm V6.1 single-row layout: Google G + email/sync status + Eye privacy toggle + chevron
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Dimens.minTouchTarget),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                    .settingsPressable(
+                        scaleDown = EuthopiarMotionTokens.PressScaleCard,
+                        onClickLabel = if (isExpanded) "Hide sync options" else "Manage Google Cloud Sync",
+                        onClick = onToggleExpanded
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(EuthopiarColors.SurfaceSubtle),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_google_logo),
+                        contentDescription = "Google",
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(11.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayedEmail,
+                        style = AppTypography.bodyMedium.tabularNumbers().copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = EuthopiarColors.TextWhite96
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        val dotColor = when (syncStatus) {
+                            SyncStatus.SYNCING -> EuthopiarColors.Warning
+                            SyncStatus.ERROR -> EuthopiarColors.Error
+                            else -> Color(0xFF4AD9A8)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .graphicsLayer { alpha = pulseAlpha }
+                                .clip(CircleShape)
+                                .background(dotColor)
+                        )
+                        val statusText = when (syncStatus) {
+                            SyncStatus.SYNCING -> "Syncing..."
+                            SyncStatus.ERROR -> "Sync failed — tap sync"
+                            else -> formatRelativeTime(lastSyncTs)
+                        }
+                        Text(
+                            text = statusText,
+                            style = AppTypography.labelSmall.tabularNumbers().copy(
+                                fontSize = 11.5.sp,
+                                color = if (syncStatus == SyncStatus.ERROR) EuthopiarColors.DestructiveText else Color(0xFFA0A5B2)
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            if (syncStatus == SyncStatus.ERROR || syncStatus == SyncStatus.SYNCING) {
+                Box(
+                    modifier = Modifier
+                        .size(Dimens.minTouchTarget)
+                        .settingsPressable(
+                            enabled = syncStatus != SyncStatus.SYNCING,
+                            scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                            onClickLabel = "Retry sync",
+                            onClick = onSyncNow
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Sync,
+                        contentDescription = "Sync now",
+                        tint = if (syncStatus == SyncStatus.ERROR) EuthopiarColors.DestructiveText else EuthopiarColors.TextWhite72,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer { rotationZ = syncRotationDegrees }
+                    )
+                }
+            }
+
+            if (onToggleEmailMask != null) {
+                Box(
+                    modifier = Modifier
+                        .size(Dimens.minTouchTarget)
+                        .settingsPressable(
+                            scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                            onClickLabel = if (emailMasked) "Show email" else "Hide email",
+                            onClick = onToggleEmailMask
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (emailMasked) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = if (emailMasked) "Show email" else "Hide email",
+                        tint = Color(0xFFA0A5B2),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = if (isExpanded) Icons.Outlined.KeyboardArrowUp else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Color(0xFF6C717F),
+                modifier = Modifier
+                    .padding(end = 2.dp)
+                    .size(17.dp)
+            )
+        }
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -743,6 +900,14 @@ private fun SyncPreferenceRow(
             onCheckedChange = onCheckedChange
         )
     }
+}
+
+private fun maskEmailForPrivacy(email: String): String {
+    val atIdx = email.indexOf('@')
+    if (atIdx <= 0) return "••••••"
+    val first = email.substring(0, 1)
+    val domain = email.substring(atIdx)
+    return "$first••••$domain"
 }
 
 private fun formatRelativeTime(timestampMs: Long): String {

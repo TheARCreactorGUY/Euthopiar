@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -22,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +37,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -54,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,10 +81,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -94,16 +100,14 @@ import com.euthopiar.core.sync.simkl.SimklClient
 import com.euthopiar.core.sync.trakt.TraktClient
 import com.euthopiar.data.preferences.GlassStyle
 import com.euthopiar.data.preferences.PreferencesRepository
-import com.euthopiar.ui.theme.AppFontFamily
 import com.euthopiar.ui.theme.AppGlassTypography
 import com.euthopiar.ui.theme.AppTypography
 import com.euthopiar.ui.theme.ApplyWindowBlurEffect
 import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
+import com.euthopiar.ui.theme.EuthopiarDialogTokens
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
-import com.euthopiar.ui.theme.EuthopiarLiquidGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
-import com.euthopiar.ui.theme.EuthopiarRadii
 import com.euthopiar.ui.theme.LocalAmoledMode
 import com.euthopiar.ui.theme.LocalGlassStyle
 import com.euthopiar.ui.theme.LocalReduceMotion
@@ -111,6 +115,7 @@ import com.euthopiar.ui.theme.Motion
 import com.euthopiar.ui.theme.ShapeM
 import com.euthopiar.ui.theme.ShapeS
 import com.euthopiar.ui.theme.adaptiveHorizontalSafePadding
+import com.euthopiar.ui.theme.destructiveDialogPill
 import com.euthopiar.ui.theme.euthopiarGlassCard
 import com.euthopiar.ui.theme.glassElevationShadow
 import com.euthopiar.ui.theme.pressable
@@ -233,19 +238,25 @@ fun TraktConnectDialog(
     traktAuthError: String? = null,
     onDismiss: () -> Unit,
     onConnect: (String) -> Unit,
-    onClearError: () -> Unit = {}
+    onClearError: () -> Unit = {},
+    onAuthError: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
+    val subtitleText = stringResource(R.string.oauth_pkce_subtitle)
+    val helperCopy = stringResource(R.string.oauth_trakt_helper)
+    val inputLabelText = stringResource(R.string.oauth_paste_label)
+    val inputPlaceholderText = stringResource(R.string.oauth_paste_placeholder)
+    val browserErrText = stringResource(R.string.oauth_browser_err)
 
-    val spec = remember {
+    val spec = remember(subtitleText, helperCopy, inputLabelText, inputPlaceholderText) {
         OAuthTrackerDialogSpec(
             trackerName = "Trakt",
-            subtitle = "OAuth 2.0 PKCE",
-            browserHelperCopy = "Sign in on Trakt in your browser to automatically return and authorize Euthopiar.",
-            inputLabel = "Or paste redirect URL / code",
-            inputPlaceholder = "Paste redirect URL or code…",
+            subtitle = subtitleText,
+            browserHelperCopy = helperCopy,
+            inputLabel = inputLabelText,
+            inputPlaceholder = inputPlaceholderText,
             accentColor = Color(0xFFED1C24),
             headerBrandMark = { TraktBrandWordmark(emblemSize = Dimens.iconM) }
         )
@@ -268,7 +279,8 @@ fun TraktConnectDialog(
                     PreferencesRepository.getInstance(context).setTraktCodeVerifier(verifier)
                 }
             }
-            uriHandler.openUri(authUrl)
+            runCatching { uriHandler.openUri(authUrl) }
+                .onFailure { onAuthError(browserErrText) }
         },
         onDismiss = onDismiss,
         onConnect = onConnect,
@@ -283,19 +295,25 @@ fun SimklConnectDialog(
     simklAuthError: String? = null,
     onDismiss: () -> Unit,
     onConnect: (String) -> Unit,
-    onClearError: () -> Unit = {}
+    onClearError: () -> Unit = {},
+    onAuthError: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
+    val subtitleText = stringResource(R.string.oauth_pkce_subtitle)
+    val helperCopy = stringResource(R.string.oauth_simkl_helper)
+    val inputLabelText = stringResource(R.string.oauth_paste_label)
+    val inputPlaceholderText = stringResource(R.string.oauth_paste_placeholder)
+    val browserErrText = stringResource(R.string.oauth_browser_err)
 
-    val spec = remember {
+    val spec = remember(subtitleText, helperCopy, inputLabelText, inputPlaceholderText) {
         OAuthTrackerDialogSpec(
             trackerName = "Simkl",
-            subtitle = "OAuth 2.0 PKCE",
-            browserHelperCopy = "Authorize Simkl in your browser to return automatically with your session.",
-            inputLabel = "Or paste redirect URL / code",
-            inputPlaceholder = "Paste redirect URL or code…",
+            subtitle = subtitleText,
+            browserHelperCopy = helperCopy,
+            inputLabel = inputLabelText,
+            inputPlaceholder = inputPlaceholderText,
             accentColor = Color(0xFF38BDF8),
             headerBrandMark = { SimklGradientWordmark(height = 17.dp) }
         )
@@ -318,7 +336,8 @@ fun SimklConnectDialog(
                     PreferencesRepository.getInstance(context).setSimklCodeVerifier(verifier)
                 }
             }
-            uriHandler.openUri(authUrl)
+            runCatching { uriHandler.openUri(authUrl) }
+                .onFailure { onAuthError(browserErrText) }
         },
         onDismiss = onDismiss,
         onConnect = onConnect,
@@ -343,7 +362,7 @@ private fun OAuthTrackerConnectDialog(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
 
-    var tokenInput by remember { mutableStateOf("") }
+    var tokenInput by rememberSaveable(spec.trackerName) { mutableStateOf("") }
     var isInputFocused by remember { mutableStateOf(false) }
 
     val isLiquidGlass = LocalGlassStyle.current == GlassStyle.LIQUID
@@ -370,14 +389,12 @@ private fun OAuthTrackerConnectDialog(
 
     val shakeOffset = remember { Animatable(0f) }
     LaunchedEffect(authError, reduceMotion) {
-        if (!authError.isNullOrBlank() && !reduceMotion) {
-            val basePx = with(density) { Dimens.spacing8.toPx() }
-            for (factor in listOf(-1f, 1f, -0.6f, 0.6f, -0.25f, 0f)) {
-                shakeOffset.animateTo(
-                    targetValue = factor * basePx,
-                    animationSpec = tween(durationMillis = 36)
-                )
-            }
+        if (!authError.isNullOrBlank()) {
+            val basePx = with(density) { EuthopiarDialogTokens.ErrorShakeAmplitudeDp.toPx() }
+            shakeOffset.animateTo(
+                targetValue = 0f,
+                animationSpec = EuthopiarDialogTokens.errorShakeSpec(basePx, reduceMotion)
+            )
         } else {
             shakeOffset.snapTo(0f)
         }
@@ -401,6 +418,7 @@ private fun OAuthTrackerConnectDialog(
         }
     }
 
+    val glassStyle = LocalGlassStyle.current
     Dialog(
         onDismissRequest = { if (!isValidating) onDismiss() },
         properties = DialogProperties(
@@ -408,30 +426,47 @@ private fun OAuthTrackerConnectDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        ApplyWindowBlurEffect(blurRadiusPx = 56)
+        com.euthopiar.ui.components.IsolateSeparateWindowOverlayLocals {
+            ApplyWindowBlurEffect(
+                blurRadiusPx = EuthopiarDialogTokens.DefaultWindowBlurPx,
+                adjustResizeOnLegacy = true
+            )
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    (if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimTint else Color.Black)
-                        .copy(alpha = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimAlpha else EuthopiarGlassTokens.ScrimAlpha)
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = !isValidating,
+                        onClick = onDismiss
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                val spotlightRadiusPx = with(density) { maxOf(maxWidth, maxHeight).toPx() * 0.65f }
+                val spotlightBrush = remember(glassStyle, spotlightRadiusPx) {
+                    EuthopiarDialogTokens.spotlightScrimBrush(glassStyle, spotlightRadiusPx, overlayDepth = 0)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = if (reduceMotion) 1f else cardAlpha
+                        }
+                        .background(spotlightBrush)
                 )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = !isValidating,
-                    onClick = onDismiss
-                )
-                .imePadding()
-                .adaptiveHorizontalSafePadding(
-                    baseStart = Dimens.spacing20,
-                    baseEnd = Dimens.spacing20,
-                    includeRailClearance = false
-                )
-                .padding(vertical = Dimens.spacing24),
-            contentAlignment = Alignment.Center
-        ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding()
+                        .adaptiveHorizontalSafePadding(
+                            baseStart = Dimens.spacing20,
+                            baseEnd = Dimens.spacing20,
+                            includeRailClearance = false
+                        )
+                        .padding(vertical = Dimens.spacing24),
+                    contentAlignment = Alignment.Center
+                ) {
             Column(
                 modifier = Modifier
                     .widthIn(max = 440.dp)
@@ -458,7 +493,9 @@ private fun OAuthTrackerConnectDialog(
                         hazeState = hazeState,
                         isAmoled = isAmoled,
                         borderWidth = EuthopiarGlassTokens.HairlineWidth,
-                        borderColor = EuthopiarGlassTokens.HairlineBorder
+                        borderColor = EuthopiarGlassTokens.HairlineBorder,
+                        useSpecularBrush = true,
+                        scrimBacked = true
                     )
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing20)
@@ -487,6 +524,7 @@ private fun OAuthTrackerConnectDialog(
                             .pressable(
                                 enabled = !isValidating,
                                 scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                role = Role.Button,
                                 onClick = onDismiss
                             ),
                         contentAlignment = Alignment.Center
@@ -505,7 +543,7 @@ private fun OAuthTrackerConnectDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Close ${spec.trackerName} sign-in",
+                                contentDescription = stringResource(R.string.oauth_close_desc, spec.trackerName),
                                 tint = EuthopiarColors.TextWhite82,
                                 modifier = Modifier.size(Dimens.iconS)
                             )
@@ -542,7 +580,7 @@ private fun OAuthTrackerConnectDialog(
                             modifier = Modifier.size(Dimens.iconS)
                         )
                         Text(
-                            text = "Continue in browser",
+                            text = stringResource(R.string.oauth_continue_browser),
                             style = AppGlassTypography.primaryButton,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -595,7 +633,7 @@ private fun OAuthTrackerConnectDialog(
                         if (tokenInput.isEmpty()) {
                             Text(
                                 text = spec.inputPlaceholder,
-                                style = AppTypography.bodyMedium.copy(color = EuthopiarColors.TextWhite42),
+                                style = AppTypography.bodyMedium.copy(color = EuthopiarColors.TextWhite54),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -611,6 +649,14 @@ private fun OAuthTrackerConnectDialog(
                             },
                             enabled = !isValidating,
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                autoCorrectEnabled = false,
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = { extractAndSubmit() }
+                            ),
                             textStyle = TextStyle(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Normal,
@@ -630,6 +676,7 @@ private fun OAuthTrackerConnectDialog(
                                 .size(Dimens.minTouchTarget)
                                 .pressable(
                                     scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                    role = Role.Button,
                                     onClick = {
                                         tokenInput = ""
                                         if (!authError.isNullOrBlank()) {
@@ -641,7 +688,7 @@ private fun OAuthTrackerConnectDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear field",
+                                contentDescription = stringResource(R.string.oauth_clear_field_desc),
                                 tint = EuthopiarColors.TextWhite54,
                                 modifier = Modifier.size(Dimens.iconS)
                             )
@@ -654,6 +701,7 @@ private fun OAuthTrackerConnectDialog(
                             .pressable(
                                 enabled = !isValidating,
                                 scaleDown = EuthopiarMotionTokens.PressScaleCard,
+                                role = Role.Button,
                                 onClick = {
                                     val pasted = clipboardManager.getText()?.text?.trim()
                                     if (!pasted.isNullOrEmpty()) {
@@ -685,12 +733,12 @@ private fun OAuthTrackerConnectDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = "Paste code",
+                                contentDescription = null,
                                 tint = EuthopiarColors.TextWhite82,
                                 modifier = Modifier.size(Dimens.iconS)
                             )
                             Text(
-                                text = "Paste",
+                                text = stringResource(R.string.oauth_paste_btn),
                                 style = AppTypography.labelMedium.copy(color = EuthopiarColors.TextWhite82),
                                 maxLines = 1
                             )
@@ -718,12 +766,7 @@ private fun OAuthTrackerConnectDialog(
                             .fillMaxWidth()
                             .padding(top = Dimens.spacing12)
                             .clip(ShapeM)
-                            .background(EuthopiarColors.DestructiveSurface)
-                            .border(
-                                width = Dimens.HairlineWidth,
-                                color = EuthopiarColors.DestructiveText.copy(alpha = 0.35f),
-                                shape = ShapeM
-                            )
+                            .destructiveDialogPill(ShapeM)
                             .padding(horizontal = Dimens.spacing12, vertical = Dimens.spacing12),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
@@ -773,7 +816,7 @@ private fun OAuthTrackerConnectDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Cancel",
+                            text = stringResource(R.string.action_cancel),
                             style = AppGlassTypography.secondaryButton,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -789,8 +832,13 @@ private fun OAuthTrackerConnectDialog(
                                 if (canSubmit || isValidating) {
                                     Color.White
                                 } else {
-                                    EuthopiarColors.SurfaceSelected
+                                    SettingsCardTokens.disabledButtonFill(isAmoled)
                                 }
+                            )
+                            .then(
+                                if (!canSubmit && !isValidating) {
+                                    Modifier.border(1.dp, SettingsCardTokens.ControlBorder, CircleShape)
+                                } else Modifier
                             )
                             .pressable(
                                 enabled = canSubmit,
@@ -809,23 +857,23 @@ private fun OAuthTrackerConnectDialog(
                             ) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(Dimens.iconS),
-                                    color = EuthopiarColors.TextDark,
+                                    color = SettingsCardTokens.InkDark,
                                     strokeWidth = 2.dp
                                 )
                                 Text(
-                                    text = "Verifying…",
+                                    text = stringResource(R.string.oauth_verifying),
                                     style = AppGlassTypography.primaryButton,
                                     maxLines = 1
                                 )
                             }
                         } else {
                             Text(
-                                text = "Verify & link",
+                                text = stringResource(R.string.oauth_verify_link),
                                 style = AppGlassTypography.primaryButton.copy(
                                     color = if (canSubmit) {
-                                        EuthopiarColors.TextDark
+                                        SettingsCardTokens.InkDark
                                     } else {
-                                        EuthopiarColors.TextWhite42
+                                        SettingsCardTokens.InkMuted
                                     }
                                 ),
                                 maxLines = 1,
@@ -833,6 +881,8 @@ private fun OAuthTrackerConnectDialog(
                             )
                         }
                     }
+                }
+            }
                 }
             }
         }

@@ -64,13 +64,20 @@ fun EuthopiarTheme(
     val view = LocalView.current
     val context = LocalContext.current
 
+    val initialUserReduceMotion = remember(context) {
+        try {
+            PreferencesRepository.readReduceMotionSync(context.applicationContext)
+        } catch (_: Exception) {
+            false
+        }
+    }
     val userReduceMotion by remember(context) {
         try {
             PreferencesRepository.getInstance(context.applicationContext).reduceMotion
         } catch (_: Exception) {
-            flowOf(false)
+            flowOf(initialUserReduceMotion)
         }
-    }.collectAsState(initial = false)
+    }.collectAsState(initial = initialUserReduceMotion)
 
     val systemReduceMotion = remember(context) {
         try {

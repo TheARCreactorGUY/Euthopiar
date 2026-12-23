@@ -1158,7 +1158,7 @@ private fun PluginsAddonsTab(
                     )
                 )
                 Text(
-                    text = "Install any Stremio HTTP addon (manifest.json or stremio://) for additional Movies, Series, Anime, Debrid, and Torrent catalogs & streams.",
+                    text = "Install any Stremio HTTP addon (manifest.json or stremio://) or paste a stream badge pack URL (Xperience / FR-Badges JSON or GitHub repo).",
                     style = TextStyle(
                         fontFamily = com.euthopiar.ui.theme.AppFontFamily,
                         color = PluginsGlassTokens.TextSecondary,

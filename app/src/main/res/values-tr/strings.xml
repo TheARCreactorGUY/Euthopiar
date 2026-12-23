@@ -723,7 +723,9 @@
     <string name="support_provider_razorpay_subtitle">Hindistan · UPI, GPay, PhonePe, Paytm ve Kartlar</string>
     <string name="support_provider_razorpay_soon">Yakında — UPI ve Hindistan kartları</string>
     <string name="support_copy_email_hint">Oturum e-postası: %1$s</string>
-    <string name="support_claim_id_hint">Destek kimliği, Ko-fi tx veya Razorpay (pay_...)</string>
+    <string name="support_provider_patreon_title">Patreon</string>
+    <string name="support_provider_patreon_subtitle">Küresel · Kartlar, PayPal ve Üyelikler</string>
+    <string name="support_claim_id_hint">Ko-fi tx ID, Patreon ID veya GitHub adı</string>
 
     <!-- Home Screen Catalog & Widget Localization (Issue #52) -->
     <string name="action_see_all">Tümünü gör</string>

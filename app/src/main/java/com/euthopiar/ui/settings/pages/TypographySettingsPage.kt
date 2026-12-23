@@ -109,7 +109,6 @@ fun TypographySettingsPage(
     var fallbackAlertShown by remember { mutableStateOf(false) }
 
     fun updateState(next: TypographyPreferencesState) {
-        AppFontManager.applyTypography(context, next)
         scope.launch {
             prefs.setTypographyState(next)
         }
@@ -117,11 +116,13 @@ fun TypographySettingsPage(
 
     LaunchedEffect(state.selectedFontId, state.customFonts.size) {
         if (state.activeCustomFont != null && !fallbackAlertShown) {
-            val fellBack = AppFontManager.applyTypography(context, state)
+            val fellBack = AppFontManager.resolveAndApplyTypography(context, state)
             if (fellBack) {
                 fallbackAlertShown = true
-                importError = "Saved custom font could not be loaded. Reverted safely to Cinema Mix."
-                updateState(state.copy(selectedFontId = AppFontPreset.CINEMA_MIX.id, useCondensedMetadata = true))
+                importError = "Saved custom font could not be loaded. Reverted safely to Device System."
+                prefs.updateTypographyState { current ->
+                    current.copy(selectedFontId = AppFontPreset.DEVICE_SYSTEM.id, useCondensedMetadata = false)
+                }
             }
         }
     }
@@ -471,14 +472,24 @@ fun TypographySettingsPage(
                             updateState(state.copy(selectedFontId = record.id))
                         },
                         onDelete = {
-                            AppFontManager.deleteCustomFontFile(context, record)
-                            val remaining = state.customFonts.filterNot { it.id == record.id }
-                            val fallbackId = if (state.selectedFontId == record.id) {
-                                AppFontPreset.CINEMA_MIX.id
-                            } else {
-                                state.selectedFontId
+                            scope.launch {
+                                val deleted = withContext(Dispatchers.IO) {
+                                    AppFontManager.deleteCustomFontFile(context, record)
+                                }
+                                if (!deleted) {
+                                    importError = "Could not remove this font file from storage. Please try again."
+                                    return@launch
+                                }
+                                prefs.updateTypographyState { current ->
+                                    val remaining = current.customFonts.filterNot { it.id == record.id }
+                                    val wasActive = current.selectedFontId == record.id
+                                    current.copy(
+                                        selectedFontId = if (wasActive) AppFontPreset.DEVICE_SYSTEM.id else current.selectedFontId,
+                                        useCondensedMetadata = if (wasActive) false else current.useCondensedMetadata,
+                                        customFonts = remaining
+                                    )
+                                }
                             }
-                            updateState(state.copy(selectedFontId = fallbackId, customFonts = remaining))
                         }
                     )
                 }
@@ -940,40 +951,22 @@ private fun <T> TypographySegmentedRow(
             )
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.055f))
-                .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            options.forEach { option ->
-                val isActive = option == selected
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (isActive) Color.White else Color.Transparent)
-                        .clickable(role = Role.RadioButton) { onSelect(option) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = labelOf(option),
-                        style = TextStyle(
-                            fontFamily = AppFontFamily,
-                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-                            fontSize = 12.sp,
-                            color = if (isActive) Color(0xFF08080B) else Color.White.copy(alpha = 0.64f)
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+        val segmentOptions = options.map { option ->
+            com.euthopiar.ui.components.EuthopiarSegmentOption(
+                value = option,
+                label = labelOf(option)
+            )
         }
+        com.euthopiar.ui.components.EuthopiarSegmentedControl(
+            options = segmentOptions,
+            selectedValue = selected,
+            onSelect = onSelect,
+            shape = com.euthopiar.ui.components.EuthopiarSegmentShape.ROUNDED,
+            size = com.euthopiar.ui.components.EuthopiarSegmentSize.REGULAR,
+            equalWidth = true,
+            selectionRole = Role.RadioButton,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

@@ -1182,44 +1182,20 @@ private fun <T> SettingsCaptionSegmentedRow(
     labelFor: (T) -> String,
     onSelect: (T) -> Unit
 ) {
-    val trackShape = RoundedCornerShape(12.dp)
-    val cellShape = RoundedCornerShape(9.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(trackShape)
-            .background(EuthopiarColors.SurfaceLow)
-            .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, trackShape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        options.forEach { option ->
-            val active = option == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(cellShape)
-                    .background(if (active) Color.White else Color.Transparent)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.RadioButton,
-                        onClickLabel = labelFor(option),
-                        onClick = { onSelect(option) }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = labelFor(option),
-                    style = AppTypography.labelMedium.copy(
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) Color(0xFF0A0B0E) else EuthopiarColors.TextWhite72
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+    val segmentOptions = options.map { option ->
+        com.euthopiar.ui.components.EuthopiarSegmentOption(
+            value = option,
+            label = labelFor(option)
+        )
     }
+    com.euthopiar.ui.components.EuthopiarSegmentedControl(
+        options = segmentOptions,
+        selectedValue = selected,
+        onSelect = onSelect,
+        shape = com.euthopiar.ui.components.EuthopiarSegmentShape.ROUNDED,
+        size = com.euthopiar.ui.components.EuthopiarSegmentSize.REGULAR,
+        equalWidth = true,
+        selectionRole = Role.RadioButton,
+        modifier = Modifier.fillMaxWidth()
+    )
 }

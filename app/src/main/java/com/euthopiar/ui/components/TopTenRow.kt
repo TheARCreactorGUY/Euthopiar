@@ -201,7 +201,9 @@ fun TopTenRow(
     onItemLongClick: ((MediaItem) -> Unit)? = null
 ) {
     if (items.isEmpty()) return
-    val topItems = items.take(10)
+    val topItems = androidx.compose.runtime.remember(items) {
+        items.distinctBy { item -> "${item.type.name}_${item.id}_${item.provider ?: ""}" }.take(10)
+    }
     val windowDimensions = rememberWindowDimensions()
     val scaleMode = LocalCardScaleMode.current
     val horizontalGap = CardDimensions.topTenCardGap(scaleMode)
@@ -242,7 +244,7 @@ fun TopTenRow(
         ) {
             itemsIndexed(
                 items = topItems,
-                key = { _, item -> "top10_${item.id}_${item.provider ?: ""}" }
+                key = { _, item -> "top10_${item.type.name}_${item.id}_${item.provider ?: ""}" }
             ) { index, item ->
                 when (style) {
                     Top10Style.PosterTinted -> {

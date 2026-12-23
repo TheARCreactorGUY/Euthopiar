@@ -19,8 +19,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -97,6 +102,7 @@ fun AppearanceSettingsPage(
     onBack: () -> Unit,
     onOpenCatalogRegions: () -> Unit = {},
     onOpenTypography: () -> Unit = {},
+    onOpenGiftBox: () -> Unit = {},
     viewModel: AppearanceSettingsViewModel = viewModel(),
     modifier: Modifier = Modifier
 ) {
@@ -115,6 +121,9 @@ fun AppearanceSettingsPage(
     val mediaDetailsLayoutStyle by viewModel.mediaDetailsLayoutStyle.collectAsState()
     val episodeLayoutStyle by viewModel.episodeLayoutStyle.collectAsState()
     val appLanguageTag by viewModel.appLanguageTag.collectAsState()
+    val activeAppIconId by viewModel.appIconId.collectAsState()
+    val entitlements = com.euthopiar.data.gifts.LocalEntitlements.current
+    val context = LocalContext.current
 
     var showResetDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -530,7 +539,168 @@ fun AppearanceSettingsPage(
             }
         }
 
+        // App Icon Picker (Obsidian default + 2 Free + 4 Premium Vault cosmetics)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    drawLine(
+                        color = SettingsTokens.HairlineDivider,
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = SettingsTokens.HairlineWidth.toPx()
+                    )
+                }
+                .padding(vertical = 15.dp)
+        ) {
+            val activeIcon = com.euthopiar.data.icons.AppIconManager.findById(activeAppIconId)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "App icon",
+                    style = TextStyle(
+                        fontFamily = AppFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        color = SettingsTokens.TextWhite96
+                    )
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${activeIcon?.label ?: "Obsidian"} · Launcher may take a moment to refresh",
+                    style = TextStyle(
+                        fontFamily = AppSmallFontFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        letterSpacing = 0.15.sp,
+                        color = SettingsTokens.TextWhite54
+                    )
+                )
+            }
+
+            val visibleIcons = remember(context) {
+                com.euthopiar.data.icons.AppIconManager.availableIcons(context)
+            }
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Dimens.spacing12),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(visibleIcons, key = { it.id }) { icon ->
+                    val unlocked = com.euthopiar.data.icons.AppIconManager.isUnlocked(icon, entitlements)
+                    val selected = icon.id == activeAppIconId
+                    val shape = RoundedCornerShape(16.dp)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(68.dp)
+                            .pressable(
+                                scaleDown = 0.94f,
+                                role = Role.RadioButton,
+                                onClickLabel = if (unlocked) icon.label else "${icon.label} (Supporter Vault)",
+                                onClick = {
+                                    if (unlocked) {
+                                        if (!selected) {
+                                            try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Throwable) {}
+                                            val ok = viewModel.selectAppIcon(icon.id, entitlements)
+                                            if (ok) {
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    "Switched icon to ${icon.label}",
+                                                    android.widget.Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                    } else {
+                                        try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Throwable) {}
+                                        onOpenGiftBox()
+                                    }
+                                }
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(60.dp)
+                                .clip(shape)
+                                .background(Color(0xFF0E1015))
+                                .border(
+                                    width = if (selected) 1.6.dp else 0.75.dp,
+                                    color = when {
+                                        selected -> Color.White
+                                        !unlocked -> icon.accentColor.copy(alpha = 0.42f)
+                                        else -> SettingsTokens.HairlineBorder
+                                    },
+                                    shape = shape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.euthopiar.ui.icons.AppIconArtwork(
+                                icon = icon,
+                                contentDescription = icon.label,
+                                usePreviewTeaser = !unlocked,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = if (unlocked) 1f else 0.78f }
+                            )
+                            if (selected) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp)
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = "Selected",
+                                        tint = Color(0xFF0A0B0E),
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                }
+                            } else if (!unlocked) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.72f))
+                                        .border(0.75.dp, icon.accentColor.copy(alpha = 0.65f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Lock,
+                                        contentDescription = "Locked",
+                                        tint = icon.accentColor,
+                                        modifier = Modifier.size(10.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = icon.label.substringBefore(" "),
+                            style = TextStyle(
+                                fontFamily = AppSmallFontFamily,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) SettingsTokens.TextWhite96 else SettingsTokens.TextWhite54
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
         // Section 2: Cards & Micro-Interactions
+        StreamBadgesSettingsSection()
+
         OpenSettingsSectionHeader(title = stringResource(R.string.settings_appearance_section_cards))
 
         // Glass material selector: Classic Frosted vs Apple Liquid Glass

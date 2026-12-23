@@ -296,13 +296,8 @@ class HomeViewModel(
         return true
     }
 
-    private fun deduplicateCatalogRows(rows: List<CatalogRow>): List<CatalogRow> {
-        val seen = mutableSetOf<String>()
-        return rows.filter { row ->
-            val key = "${row.title.trim().lowercase()}|${row.subtitle?.trim()?.lowercase().orEmpty()}"
-            seen.add(key)
-        }
-    }
+    private fun deduplicateCatalogRows(rows: List<CatalogRow>): List<CatalogRow> =
+        deduplicateHomeRowHeaders(rows)
 
     private fun buildHeroMap(
         tabs: List<HomeFilterTab>,
@@ -1094,6 +1089,32 @@ internal fun classifyCatalogItem(item: MediaItem, rowTitle: String): HomeFilterT
 }
 
 internal const val MAX_HERO_EPISODE_COUNT = 100
+
+internal fun deduplicateHomeRowHeaders(rows: List<CatalogRow>): List<CatalogRow> {
+    val seenTitleSubtitle = mutableSetOf<String>()
+    val seenTitles = mutableSetOf<String>()
+    return rows.mapNotNull { row ->
+        val normTitle = row.title.trim().lowercase(java.util.Locale.US)
+        val normSubtitle = row.subtitle?.trim()?.lowercase(java.util.Locale.US).orEmpty()
+        val key = "$normTitle|$normSubtitle"
+        // Drop default Nuvio Catalog rows that duplicate an already-present primary row title
+        // (e.g. "Trending Movies" / "Popular Movies") while keeping distinct titles & custom addons.
+        val isDuplicateNuvioRow = normSubtitle == "nuvio catalog" && normTitle in seenTitles
+        if (isDuplicateNuvioRow || !seenTitleSubtitle.add(key)) {
+            null
+        } else {
+            seenTitles.add(normTitle)
+            val distinctItems = deduplicateRowItems(row.items)
+            if (distinctItems.size == row.items.size) row else row.copy(items = distinctItems)
+        }
+    }
+}
+
+internal fun deduplicateRowItems(items: List<MediaItem>): List<MediaItem> =
+    items.distinctBy { item ->
+        val normId = item.id.trim().removePrefix("tmdb:").removePrefix("tmdb/").lowercase(java.util.Locale.US)
+        "${item.type.name}|$normId"
+    }
 
 internal fun isHeroEligible(
     item: MediaItem,

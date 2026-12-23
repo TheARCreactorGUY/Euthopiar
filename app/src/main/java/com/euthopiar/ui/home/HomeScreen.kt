@@ -187,10 +187,20 @@ fun HomeScreen(
     val donationGiftManager = remember(context) { com.euthopiar.data.gifts.GiftManager.getInstance(context) }
     var donationEvaluatedThisSession by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(uiState) {
+    val isHomeReadyForDonation = uiState is HomeUiState.Success
+    val isUpdateBlockingDonation = updateState is UpdateCheckState.Checking ||
+        updateState is UpdateCheckState.UpdateAvailable ||
+        showUpdateDialog
+    val isSheetBlockingDonation = quickActionItem != null ||
+        addToPlaylistMedia != null ||
+        watchlistSheetMedia != null
+
+    LaunchedEffect(isHomeReadyForDonation, isUpdateBlockingDonation, isSheetBlockingDonation) {
         if (donationEvaluatedThisSession) return@LaunchedEffect
         // Must wait until home page gets loaded with content for the first time
-        if (uiState !is HomeUiState.Success) return@LaunchedEffect
+        if (!isHomeReadyForDonation) return@LaunchedEffect
+        // Wait until any in-flight update check, update dialog, or action sheet clears
+        if (isUpdateBlockingDonation || isSheetBlockingDonation) return@LaunchedEffect
 
         // Smooth settling delay after home rails and hero render
         delay(1800L)
@@ -200,19 +210,11 @@ fun HomeScreen(
         val lastPrompt = preferencesRepository.lastDonationPromptTimestamp.first()
         val now = System.currentTimeMillis()
 
-        // If an automatic update check is actively in-flight, give it up to 1.5s to settle
-        var checksRemaining = 15
-        while (updateState is UpdateCheckState.Checking && checksRemaining > 0) {
-            delay(100L)
-            checksRemaining--
-        }
-
-        // Suppress if user is already an active supporter
-        val isActiveSupporter = donationGiftManager.entitlements.value.hasAnyCosmetics ||
-            donationGiftManager.grants.value.any {
-                it.categoryEnum == com.euthopiar.core.gifts.GiftCategory.SUPPORTER &&
-                    it.statusEnum != com.euthopiar.core.gifts.GiftStatus.REVOKED
-            }
+        // Suppress only for paid SUPPORTER grants or full-access passes (never free goodwill/community drops)
+        val isActiveSupporter = isActiveSupporterForDonationReminder(
+            entitlements = donationGiftManager.entitlements.value,
+            grants = donationGiftManager.grants.value
+        )
         if (isActiveSupporter) {
             if (lastSavedVersion != currentVersion) {
                 preferencesRepository.setLastAppVersion(currentVersion)
@@ -221,15 +223,14 @@ fun HomeScreen(
             return@LaunchedEffect
         }
 
-        // Suppress if an app update is checking or available, or an action sheet is active
-        val isUpdateActive = updateState is UpdateCheckState.Checking ||
+        // Defensive re-check after suspending DataStore reads
+        if (updateState is UpdateCheckState.Checking ||
             updateState is UpdateCheckState.UpdateAvailable ||
-            showUpdateDialog
-        val isSheetActive = quickActionItem != null ||
+            showUpdateDialog ||
+            quickActionItem != null ||
             addToPlaylistMedia != null ||
             watchlistSheetMedia != null
-
-        if (isUpdateActive || isSheetActive) {
+        ) {
             return@LaunchedEffect
         }
 
@@ -238,12 +239,7 @@ fun HomeScreen(
         // 2. After application update (lastSavedVersion is set and differs from currentVersion)
         // 3. 6-hour recurring cooldown expired
         // 4. System clock skew recovery
-        val isNewInstallFirstContent = (lastPrompt == 0L)
-        val isPostAppUpdate = (lastSavedVersion.isNotBlank() && lastSavedVersion != currentVersion)
-        val isCooldownExpired = (lastPrompt > 0L && (now - lastPrompt >= DonationConfig.COOLDOWN_MS))
-        val isClockSkew = (lastPrompt > now)
-
-        if (isNewInstallFirstContent || isPostAppUpdate || isCooldownExpired || isClockSkew) {
+        if (shouldShowDonationReminder(lastPrompt, lastSavedVersion, currentVersion, now)) {
             preferencesRepository.setLastDonationPromptTimestamp(now)
             preferencesRepository.setLastAppVersion(currentVersion)
             showDonationDialog = true
@@ -1117,6 +1113,29 @@ fun HomeScreen(
 } // Close outer Box
 } // Close CompositionLocalProvider
 } // Close fun HomeScreen
+
+internal fun isActiveSupporterForDonationReminder(
+    entitlements: com.euthopiar.core.gifts.EntitlementSnapshot,
+    grants: List<com.euthopiar.core.gifts.GiftGrantRecord>
+): Boolean =
+    entitlements.hasAllCosmeticsAccess ||
+        grants.any {
+            it.categoryEnum == com.euthopiar.core.gifts.GiftCategory.SUPPORTER &&
+                it.statusEnum != com.euthopiar.core.gifts.GiftStatus.REVOKED
+        }
+
+internal fun shouldShowDonationReminder(
+    lastPromptTimestampMs: Long,
+    lastSavedVersion: String,
+    currentVersion: String,
+    nowMs: Long
+): Boolean {
+    val isNewInstallFirstContent = lastPromptTimestampMs == 0L
+    val isPostAppUpdate = lastSavedVersion.isNotBlank() && lastSavedVersion != currentVersion
+    val isCooldownExpired = lastPromptTimestampMs > 0L && (nowMs - lastPromptTimestampMs >= DonationConfig.COOLDOWN_MS)
+    val isClockSkew = lastPromptTimestampMs > nowMs
+    return isNewInstallFirstContent || isPostAppUpdate || isCooldownExpired || isClockSkew
+}
 
 /**
  * Deduplicates content cards sequentially from Top 10 all the way through the bottom catalog row

@@ -14,8 +14,8 @@ android {
         applicationId = "com.euthopiar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "1.9.7"
+        versionCode = 26
+        versionName = "1.9.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,6 +44,22 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // Open-core overlay: official builds merge the 5 Vault-linked launcher aliases & vector
+    // backgrounds from src/official/. Public mirrors strip src/official/ so forks compile cleanly
+    // with only the 3 free icons (`Obsidian`, `Arctic Slate`, `Midnight Sapphire`).
+    if (file("src/official").exists()) {
+        sourceSets {
+            getByName("debug") {
+                manifest.srcFile("src/official/AndroidManifest.xml")
+                res.srcDir("src/official/res")
+            }
+            getByName("release") {
+                manifest.srcFile("src/official/AndroidManifest.xml")
+                res.srcDir("src/official/res")
+            }
+        }
     }
 
     testOptions {
@@ -126,8 +142,8 @@ dependencies {
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
 
-    // DataStore Preferences
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    // DataStore Preferences (1.1.7 fixes 1.1.1 OkioStorage ENOENT crash, switches back to FileStorage & includes ProGuard rules)
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
 
     // Palette
     implementation("androidx.palette:palette-ktx:1.0.0")

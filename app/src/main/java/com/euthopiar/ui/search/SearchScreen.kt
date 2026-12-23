@@ -900,6 +900,10 @@ private fun SearchDiscoveryPane(
     onClearAllRecents: () -> Unit,
     onRemoveRecent: (String) -> Unit,
 ) {
+    val trendingList = (uiState as? SearchUiState.Trending)?.items ?: cachedTrending
+    val displayTrending = remember(trendingList) {
+        trendingList.distinctBy { "${it.type.name}_${it.id}_${it.provider ?: "p"}" }.take(10)
+    }
     LazyColumn(
         state = searchListState,
         contentPadding = PaddingValues(bottom = listBottomClearance, top = Dimens.spacing8),
@@ -1035,17 +1039,16 @@ private fun SearchDiscoveryPane(
             }
         }
 
-        val trendingList = (uiState as? SearchUiState.Trending)?.items ?: cachedTrending
         if (trendingList.isEmpty() && (uiState as? SearchUiState.Trending)?.isLoading == true) {
             items(5) {
                 ResultSkeletonRow(isFirst = false)
             }
         } else {
             itemsIndexed(
-                items = trendingList.take(10),
-                key = { _, item -> "trending_${item.id}_${item.provider ?: "p"}" }
+                items = displayTrending,
+                key = { _, item -> "trending_${item.type.name}_${item.id}_${item.provider ?: "p"}" }
             ) { index, item ->
-                val rowKey = "trending_${item.id}_${item.provider ?: "p"}"
+                val rowKey = "trending_${item.type.name}_${item.id}_${item.provider ?: "p"}"
                 TrendingRankedRow(
                     rank = index + 1,
                     item = item,
@@ -1142,12 +1145,13 @@ private fun SearchResultsPane(
                 (selectedGenre.equals("Anime", ignoreCase = true) && item.type == MediaType.ANIME)
             }
         }
-        when (selectedSort) {
+        val sorted = when (selectedSort) {
             SearchSortOption.BEST_MATCH -> rankSearchResultsBestMatch(list, activeQuery, correctedQuery)
             SearchSortOption.RATING -> list.sortedByDescending { it.rating?.toFloatOrNull() ?: 0f }
             SearchSortOption.NEWEST -> list.sortedByDescending { it.year ?: 0 }
             SearchSortOption.A_TO_Z -> list.sortedBy { it.title.lowercase() }
         }
+        sorted.distinctBy { "${it.type.name}_${it.id}_${it.provider ?: "item"}" }
     }
 
     val listAlpha by animateFloatAsState(
@@ -1156,6 +1160,9 @@ private fun SearchResultsPane(
         label = "resultsListDimming"
     )
     val hasActiveFilter = selectedType != null || !selectedGenre.isNullOrBlank() || !selectedYear.isNullOrBlank()
+    val emptyTrendingPreview = remember(cachedTrending) {
+        cachedTrending.distinctBy { "${it.type.name}_${it.id}_${it.provider ?: "p"}" }.take(6)
+    }
 
     LazyColumn(
         state = resultsListState,
@@ -1217,10 +1224,10 @@ private fun SearchResultsPane(
                     )
                 }
 
-                if (cachedTrending.isNotEmpty()) {
+                if (emptyTrendingPreview.isNotEmpty()) {
                     itemsIndexed(
-                        items = cachedTrending.take(6),
-                        key = { _, item -> "empty_trending_${item.id}_${item.provider ?: "p"}" }
+                        items = emptyTrendingPreview,
+                        key = { _, item -> "empty_trending_${item.type.name}_${item.id}_${item.provider ?: "p"}" }
                     ) { index, item ->
                         TrendingRankedRow(
                             rank = index + 1,
@@ -1268,10 +1275,10 @@ private fun SearchResultsPane(
                         )
                     }
 
-                    if (cachedTrending.isNotEmpty()) {
+                    if (emptyTrendingPreview.isNotEmpty()) {
                         itemsIndexed(
-                            items = cachedTrending.take(6),
-                            key = { _, item -> "empty_filtered_trending_${item.id}_${item.provider ?: "p"}" }
+                            items = emptyTrendingPreview,
+                            key = { _, item -> "empty_filtered_trending_${item.type.name}_${item.id}_${item.provider ?: "p"}" }
                         ) { index, item ->
                             TrendingRankedRow(
                                 rank = index + 1,
@@ -1284,13 +1291,13 @@ private fun SearchResultsPane(
                 } else {
                     itemsIndexed(
                         items = filteredResults,
-                        key = { _, item -> "${item.id}_${item.provider ?: "item"}" }
+                        key = { _, item -> "${item.type.name}_${item.id}_${item.provider ?: "item"}" }
                     ) { index, item ->
                         val isInitialBatch = remember(activeQuery) {
                             !resultsListState.isScrollInProgress && resultsListState.firstVisibleItemIndex == 0 && index < 5
                         }
-                        val rowAnim = remember(item.id, activeQuery) { Animatable(if (reduceMotion || !isInitialBatch) 1f else 0f) }
-                        LaunchedEffect(item.id, activeQuery) {
+                        val rowAnim = remember(item.type, item.id, activeQuery) { Animatable(if (reduceMotion || !isInitialBatch) 1f else 0f) }
+                        LaunchedEffect(item.type, item.id, activeQuery) {
                             if (!reduceMotion && isInitialBatch) {
                                 val staggerDelay = index * Motion.DurationStaggerStep
                                 delay(staggerDelay.toLong())

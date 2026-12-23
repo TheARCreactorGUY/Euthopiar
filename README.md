@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:E50914,50:8A0710,100:141414&height=230&section=header&text=EUTHOPIAR&fontSize=76&fontColor=ffffff&fontAlignY=38&desc=Movies%20%C2%B7%20Series%20%C2%B7%20Anime%20%E2%80%94%20one%20beautiful%20app&descAlignY=60&descSize=20&animation=fadeIn" width="100%" alt="Euthopiar banner"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:E50914,50:8A0710,100:141414&height=230&section=header&text=EUTHOPIAR&fontSize=76&fontColor=ffffff&fontAlignY=38&desc=Movies%20%C2%B7%20Series%20%C2%B7%20Anime%20%E2%80%94%20track%20everything%20in%20one%20place&descAlignY=60&descSize=20&animation=fadeIn" width="100%" alt="Euthopiar banner"/>
 
 <br/>
 
@@ -9,12 +9,12 @@
 <br/>
 
 <a href="https://github.com/TheARCreactorGUY/Euthopiar/releases/latest">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&duration=2800&pause=900&color=E50914&center=true&vCenter=true&width=640&lines=Stream+smarter.+Binge+harder.;Obsidian+Glass+UI.+Zero+clutter.;Movies.+Series.+Anime.+8+Languages.;Discover+AI+%26+Nuvio+Plugins." alt="Typing animation"/>
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&duration=2800&pause=900&color=E50914&center=true&vCenter=true&width=640&lines=Track+smarter.+Discover+more.;Obsidian+Glass+UI.+Zero+clutter.;Movies.+Series.+Anime.+8+Languages.;Your+watchlist%2C+everywhere." alt="Typing animation"/>
 </a>
 
 <br/><br/>
 
-[![Latest Release](https://img.shields.io/badge/Release-v1.9.7-E50914?style=for-the-badge&logo=github&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Release-v1.9.8-E50914?style=for-the-badge&logo=github&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 [![Platform](https://img.shields.io/badge/Android-Available-3DDC84?style=for-the-badge&logo=android&logoColor=3DDC84&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 [![Android TV](https://img.shields.io/badge/Android%20TV-Available-0A84FF?style=for-the-badge&logo=androidtv&logoColor=0A84FF&labelColor=141414)](https://github.com/TheARCreactorGUY/EuthopiarTV)
 [![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=7F52FF&labelColor=141414)](https://kotlinlang.org/)
@@ -29,10 +29,10 @@
 
 <br/><br/>
 
-[![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-v1.9.7-E50914?style=for-the-badge&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
+[![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-v1.9.8-E50914?style=for-the-badge&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 [![All Releases](https://img.shields.io/badge/📦%20%20ALL%20RELEASES-Browse-24292F?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
-[![Support](https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00&labelColor=141414)](https://buymeacoffee.com/TheARCreactorGUY)
+[![Support](https://img.shields.io/badge/Support-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=FF424D&labelColor=141414)](https://www.patreon.com/Euthopiar)
 
 </div>
 
@@ -41,7 +41,6 @@
 <p align="center">
   <a href="#-screenshots">Screenshots</a> ·
   <a href="#-features">Features</a> ·
-  <a href="#-plugin-system">Plugins</a> ·
   <a href="#-install-in-60-seconds">Install</a> ·
   <a href="#-build-from-source">Build</a> ·
   <a href="#-roadmap">Roadmap</a> ·
@@ -53,15 +52,15 @@
 
 ## 🎬 What is Euthopiar?
 
-> **Euthopiar** is a modern, open-source Android app for discovering and watching **movies, TV series, and anime**.
-> Built with Kotlin & Jetpack Compose using **Liquid & Frosted Obsidian Glass**, fluid spring physics, and zero clutter.
+> **Euthopiar** is a modern, open-source Android app for discovering, organizing, and **tracking movies, TV series, and anime**.
+> Built with Kotlin & Jetpack Compose with **Liquid & Frosted Obsidian Glass**, smooth spring motion, and zero clutter.
 
 <table>
 <tr>
-<td align="center" valign="top" width="25%"><h3>🎞️</h3><b>Movies</b><br/><sub>Blockbusters, indies &amp; hidden cinema</sub></td>
-<td align="center" valign="top" width="25%"><h3>📺</h3><b>Series</b><br/><sub>Every season, every episode, cleanly tracked</sub></td>
-<td align="center" valign="top" width="25%"><h3>🌸</h3><b>Anime</b><br/><sub>Dedicated seasonal hub for sub &amp; dub fans</sub></td>
-<td align="center" valign="top" width="25%"><h3>🔌</h3><b>Plugins</b><br/><sub>Nuvio &amp; Stremio addons out of the box</sub></td>
+<td align="center" valign="top" width="25%"><h3>🎞️</h3><b>Movies</b><br/><sub>Explore releases, lists &amp; film ratings</sub></td>
+<td align="center" valign="top" width="25%"><h3>📺</h3><b>Series</b><br/><sub>Every season &amp; episode, cleanly tracked</sub></td>
+<td align="center" valign="top" width="25%"><h3>🌸</h3><b>Anime</b><br/><sub>Dedicated seasonal catalog &amp; progress tracking</sub></td>
+<td align="center" valign="top" width="25%"><h3>🔄</h3><b>Sync</b><br/><sub>Keep your library aligned across devices</sub></td>
 </tr>
 </table>
 
@@ -71,10 +70,10 @@
 
 <div align="center">
 
-| 🏠 Editorial Home | ✨ Discover AI | 🔥 Trending & Top 10 |
+| 🏠 Editorial Home | ✨ Discover | 🔥 Trending & Top 10 |
 |:---:|:---:|:---:|
-| <img src="screenshots/home.jpg" width="245" alt="Home"/> | <img src="screenshots/discover.jpg" width="245" alt="Discover AI"/> | <img src="screenshots/trending.jpg" width="245" alt="Trending"/> |
-| **🎞️ Details & Cast** | **🔍 Smart Search** | **📚 Library & Offline** |
+| <img src="screenshots/home.jpg" width="245" alt="Home"/> | <img src="screenshots/discover.jpg" width="245" alt="Discover"/> | <img src="screenshots/trending.jpg" width="245" alt="Trending"/> |
+| **🎞️ Details & Cast** | **🔍 Smart Search** | **📚 Library & Lists** |
 | <img src="screenshots/details.jpg" width="245" alt="Details"/> | <img src="screenshots/search.jpg" width="245" alt="Search"/> | <img src="screenshots/library.jpg" width="245" alt="Library"/> |
 
 </div>
@@ -88,19 +87,19 @@
 <td width="50%" valign="top">
 
 ### 🏠 Editorial Home & Top 10
-Full-bleed **Hero Carousel** with vertical rail indicators, live **Continue Watching** ClearLogos, regional **Snap Wheel** filters, and **Top 10 Today** rows.
+Full-bleed **Hero Carousel** with vertical rail indicators, live **Continue Tracking** progress rows, regional **Snap Wheel** filters, and **Top 10 Today** highlights.
 
-### ✨ Discover AI Mood Recommender
-Seasonal Sakura & Winter canopies powered by your curated mood picks — find the exact film or series to match tonight's vibe in seconds.
+### ✨ Mood-Based Discovery
+Curated seasonal discovery helps you pick what to track next — filter by mood, genre, release year, or regional charts in seconds.
 
-### 🔍 Smart Multi-Source Search
-Instant cached search across Movies, Series, and Anime with genre/year filters, Nuvio catalog mediation, and zero duplicate clutter.
+### 🔍 Fast Search & Filtering
+Instant search across Movies, Series, and Anime with genre and year filters, clean titles, and zero duplicate clutter.
 
-### 🎞️ Rich Details & Trailer Cinema
-**IMDb** & **Rotten Tomatoes** ratings, full cast bios, related titles, and instant zero-overlay native trailer playback with pinch-to-zoom.
+### 🎞️ Rich Details, Ratings & Trailers
+**IMDb** & **Rotten Tomatoes** ratings, full cast profiles, episode guides, related titles, and official trailer previews.
 
-### 🎨 Caption Studio & Cinema Player
-Customize subtitle typography, animations, edge outlines, and vertical placement, plus tactile brightness/volume swipes with **2-hour sliding brightness memory** and full local seek recovery on downloaded files.
+### 🎨 Personalization & Glass UI
+Switch between liquid and frosted glass styles, customize launcher icons, tune motion preferences, and tailor your library layout.
 
 </td>
 <td width="50%" valign="top">
@@ -108,17 +107,17 @@ Customize subtitle typography, animations, edge outlines, and vertical placement
 ### 🌍 Multi-Language (8 Languages)
 Native UI support across **English**, **Hindi**, **Spanish**, **Portuguese (BR)**, **Arabic (RTL)**, **French**, **Indonesian**, and **Turkish** with instant in-app switching.
 
-### ☁️ Google Cloud, Trakt & Simkl Sync
-Real-time **Google Cloud Sync** for history, watchlists, playlists & settings, plus two-way **Trakt.tv** and **Simkl** scrobbling across Phone and TV.
+### ☁️ Cloud, Trakt & Simkl Tracking Sync
+Sync your **watch history, episode progress, watchlists, custom lists, and preferences** across devices with account sync plus two-way **Trakt.tv** and **Simkl** tracking.
 
-### 📥 Offline Downloads & Smart Cache
-Download content directly for flights and offline viewing, backed by adaptive Coil/ExoPlayer storage caps and automatic cache hygiene.
+### 📚 Custom Lists & Profiles
+Organize your library into personal collections with multi-profile support, PIN lock, and Kid-Safe mode for the whole household.
 
 ### 📺 Phone ↔ Android TV Companion
-Pair with **[Euthopiar TV](https://github.com/TheARCreactorGUY/EuthopiarTV)** over local Wi-Fi for live D-Pad remote control, phone keyboard input, playback handoff, and one-tap addon syncing.
+Pair with **[Euthopiar TV](https://github.com/TheARCreactorGUY/EuthopiarTV)** over local Wi-Fi for remote navigation, phone keyboard input, and synced tracking lists.
 
-### 🏆 Aurora Supporters Wall & Profiles
-Multi-profile switching with PIN lock, Kid-Safe mode, and an in-app Supporters Honor Roll honoring community backers.
+### 🏆 Supporters Wall & Cosmetics
+Optional supporter cosmetics (avatars, animated profile scenes, and launcher icons) plus an honor roll recognizing community backers.
 
 </td>
 </tr>
@@ -126,37 +125,14 @@ Multi-profile switching with PIN lock, Kid-Safe mode, and an in-app Supporters H
 
 <br/>
 
-## 🔌 Plugin System
-
-Euthopiar's modular engine keeps metadata and stream sources cleanly separated via user-configured **QuickJS manifests** and **Stremio addons** — manage them anytime in **Settings → Plugins → Add Manifest**.
-
-<div align="center">
-
-```
-📱 Euthopiar App  ──▶  🔌 Plugin & Addon Engine (QuickJS / Stremio / Catalogs)
-                                        │
-                                        ▼
-                    🌐 Metadata & Stream Sources  ──▶  ▶️ ExoPlayer Cinema
-```
-
-[![App](https://img.shields.io/badge/📱%20%20Euthopiar-Client-E50914?style=for-the-badge&labelColor=141414)](#-what-is-euthopiar)
-[![Engine](https://img.shields.io/badge/🔌%20%20Plugin%20Engine-QuickJS_%26_Stremio-24292F?style=for-the-badge&labelColor=141414)](#-plugin-system)
-[![Providers](https://img.shields.io/badge/🌐%20%20Sources-Nuvio_%26_Catalogs-24292F?style=for-the-badge&labelColor=141414)](#-plugin-system)
-[![Player](https://img.shields.io/badge/▶️%20%20Player-ExoPlayer_%2B_Subs-3DDC84?style=for-the-badge&labelColor=141414)](#-features)
-
-</div>
-
-<br/>
-
 ## ⚡ Install in 60 Seconds
 
 <table>
 <tr>
-<td align="center" valign="top" width="20%"><h3>1️⃣</h3><b>Download APK</b><br/><sub>Open the <a href="https://github.com/TheARCreactorGUY/Euthopiar/releases/latest">Latest Release</a> and grab the <code>.apk</code></sub></td>
-<td align="center" valign="top" width="20%"><h3>2️⃣</h3><b>Allow Install</b><br/><sub>Tap the file &amp; allow <i>“Install unknown apps”</i></sub></td>
-<td align="center" valign="top" width="20%"><h3>3️⃣</h3><b>5-Step Setup</b><br/><sub>Pick language, profile, regions &amp; glass style</sub></td>
-<td align="center" valign="top" width="20%"><h3>4️⃣</h3><b>Add Plugins</b><br/><sub>Connect your provider manifest in <b>Settings → Plugins</b></sub></td>
-<td align="center" valign="top" width="20%"><h3>5️⃣</h3><b>Press Play</b><br/><sub>Stream instantly or cast to Euthopiar TV 🍿</sub></td>
+<td align="center" valign="top" width="25%"><h3>1️⃣</h3><b>Download APK</b><br/><sub>Open the <a href="https://github.com/TheARCreactorGUY/Euthopiar/releases/latest">Latest Release</a> and grab the <code>.apk</code></sub></td>
+<td align="center" valign="top" width="25%"><h3>2️⃣</h3><b>Allow Install</b><br/><sub>Tap the file &amp; allow <i>“Install unknown apps”</i></sub></td>
+<td align="center" valign="top" width="25%"><h3>3️⃣</h3><b>Quick Setup</b><br/><sub>Pick language, profile, regions &amp; glass style</sub></td>
+<td align="center" valign="top" width="25%"><h3>4️⃣</h3><b>Start Tracking</b><br/><sub>Build your watchlist &amp; sync with Trakt or Simkl</sub></td>
 </tr>
 </table>
 
@@ -164,7 +140,7 @@ Euthopiar's modular engine keeps metadata and stream sources cleanly separated v
 
 <div align="center">
 
-[![Download Latest](https://img.shields.io/badge/⬇%20%20GET%20v1.9.7-Latest%20APK-E50914?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
+[![Download Latest](https://img.shields.io/badge/⬇%20%20GET%20v1.9.8-Latest%20APK-E50914?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 
 </div>
 
@@ -174,7 +150,7 @@ Euthopiar's modular engine keeps metadata and stream sources cleanly separated v
 
 | Platform | Status | Download |
 |---|---|---|
-| 📱 **Android Mobile & Tablet** | ✅ **Live (`v1.9.7`)** | **[Get Mobile Release](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)** |
+| 📱 **Android Mobile & Tablet** | ✅ **Live (`v1.9.8`)** | **[Get Mobile Release](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)** |
 | 📺 **Android TV / Google TV** | ✅ **Live (`v0.5.2-Beta`)** | **[Get TV Release](https://github.com/TheARCreactorGUY/EuthopiarTV/releases/latest)** · [TV Repo](https://github.com/TheARCreactorGUY/EuthopiarTV) |
 
 <br/>
@@ -205,13 +181,12 @@ cd Euthopiar
 ## 🗺️ Roadmap
 
 - [x] 🏠 Editorial home with vertical Hero rail, Top 10 & regional Snap Wheel
-- [x] ✨ Discover AI Mood Recommender with seasonal animated canopies
-- [x] 🎬 Caption Studio (custom font, animations, edge styles & placement)
-- [x] 🌍 Full 8-language localization (including Arabic RTL) & 5-step onboarding
-- [x] 🔍 Nuvio catalog mediation, smart search caching & offline seek recovery
-- [x] ☁️ Google Cloud, Trakt.tv & Simkl two-way sync across Phone and TV
+- [x] ✨ Mood-based discovery & seasonal animated themes
+- [x] 🎨 Liquid & Frosted Obsidian Glass UI with custom launcher icons
+- [x] 🌍 Full 8-language localization (including Arabic RTL) & quick onboarding
+- [x] ☁️ Cloud, Trakt.tv & Simkl two-way tracking sync across Phone and TV
 - [x] 📺 **Android TV app** & local Wi-Fi **Phone ↔ TV Companion**
-- [x] 🏆 Aurora Supporters Wall & server-gated Supporter Vault
+- [x] 🏆 Supporters Wall & optional profile cosmetics
 - [ ] 💻 Desktop client (`Euthopiar Desktop`)
 - [ ] 💡 Your idea here — [open an issue](https://github.com/TheARCreactorGUY/Euthopiar/issues)!
 
@@ -224,16 +199,16 @@ cd Euthopiar
 
 <br/>
 
-Yes! All discovery, streaming, cloud sync, caption customization, and TV companion features are 100% free and ad-free. Optional donations help pay server costs and reward cosmetic supporter badges/avatars.
+Yes! All discovery, tracking, watchlist, sync, and companion features are 100% free and ad-free. Optional donations help cover project costs and unlock cosmetic supporter badges, avatars, scenes, and app icons.
 
 </details>
 
 <details>
-<summary><b>How do I configure provider plugins?</b></summary>
+<summary><b>Can I sync my watch progress across devices?</b></summary>
 
 <br/>
 
-Euthopiar works with Nuvio-compatible plugins and Stremio addons. Paste a manifest URL inside **Settings → Plugins → Add Manifest**.
+Yes. Sign in inside Settings to sync watchlists, episode progress, custom lists, and preferences across devices, or connect **Trakt.tv** and **Simkl** for two-way tracking sync.
 
 </details>
 
@@ -259,7 +234,7 @@ Euthopiar works with Nuvio-compatible plugins and Stremio addons. Paste a manife
 
 ## ⚠️ Disclaimer
 
-> Euthopiar does **not** host, store, or distribute any media. All streams and metadata are supplied by third-party plugins configured by the user. Please respect copyright laws in your jurisdiction.
+> Euthopiar is a **media discovery and tracking** application. It does **not** host, store, or distribute any media files. Please respect copyright laws in your jurisdiction.
 >
 > *Euthopiar uses Trakt and TMDB metadata services but is not endorsed or certified by Trakt or TMDB.*
 
@@ -267,31 +242,27 @@ Euthopiar works with Nuvio-compatible plugins and Stremio addons. Paste a manife
 
 ## ☕ Support the Project
 
-Euthopiar is **free and open source**, with zero ads or paywalled streaming features. If you enjoy using it, sponsoring or buying a coffee helps cover infrastructure costs and keeps both Mobile and Android TV growing!
+Euthopiar is **free and open source**, with zero ads or paywalled tracking features. If you enjoy using it, sponsoring or buying a coffee helps cover project costs and keeps both Mobile and Android TV growing!
 
 <div align="center">
 
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
-[![Buy Me A Coffee](https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00&labelColor=141414)](https://buymeacoffee.com/TheARCreactorGUY)
+[![Patreon](https://img.shields.io/badge/Support-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=FF424D&labelColor=141414)](https://www.patreon.com/Euthopiar)
 [![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=FF5E5B&labelColor=141414)](https://ko-fi.com/thearcreactorguy)
-[![PayPal](https://img.shields.io/badge/Donate-PayPal-0070BA?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzM4QkRGOCI%2BPHBhdGggZD0iTTcuMDc2IDIxLjMzN0gyLjQ3YS42NDEuNjQxIDAgMCAxLS42MzMtLjc0TDQuOTQ0LjkwMUM1LjAyNi4zODIgNS40NzQgMCA1Ljk5OCAwaDcuNDZjMi41NyAwIDQuNTc4LjU0MyA1LjY5IDEuODEgMS4wMSAxLjE1IDEuMzA0IDIuNDIgMS4wMTIgNC4yODctLjAyMy4xNDMtLjA0Ny4yODgtLjA3Ny40MzctLjk4MyA1LjA1LTQuMzQ5IDYuNzk3LTguNjQ3IDYuNzk3SDkuMzljLS41MjQgMC0uOTY4LjM4Mi0xLjA1LjlsLTEuMTIgNy4xMDZ6bTE0LjE0Ni0xNC40MmEzLjM1IDMuMzUgMCAwIDAtLjYwNy0uNTQxYy0uMDEzLjA3Ni0uMDI2LjE3NS0uMDQxLjI1NC0uOTMgNC43NzgtNC4wMDUgNy4yMDEtOS4xMzggNy4yMDFoLTIuMTlhLjU2My41NjMgMCAwIDAtLjU1Ni40NzlsLTEuMTg3IDcuNTI3aC0uNTA2bC0uMjQgMS41MTZhLjU2LjU2IDAgMCAwIC41NTQuNjQ3aDMuODgyYy40NiAwIC44NS0uMzM0LjkyMi0uNzg4LjA2LS4yNi43Ni00Ljg1Mi44MTYtNS4wOWEuOTMyLjkzMiAwIDAgMSAuOTIzLS43ODhoLjU4YzMuNzYgMCA2LjcwNS0xLjUyOCA3LjU2NS01Ljk0Ni4zNi0xLjg0Ny4xNzQtMy4zODgtLjc3Ny00LjQ3MXoiLz48L3N2Zz4%3D&labelColor=141414)](https://paypal.me/VanshSehgal10)
 
 <br/><br/>
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X6W22CJH5X)
+&nbsp;&nbsp;
+<a href="https://www.patreon.com/Euthopiar?utm_medium=social&amp;utm_source=github&amp;utm_campaign=creatorshare_creator&amp;utm_content=join_link"><img src="https://c5.patreon.com/external/logo/become_a_patron_button.png" height="36" alt="Become a Patron on Patreon"/></a>
 
 <br/><br/>
 
-<table>
-<tr>
-<td align="center"><a href="https://buymeacoffee.com/TheARCreactorGUY"><img src="screenshots/bmc-qr.png" width="180" alt="Buy Me A Coffee QR code"/></a><br/><sub><b>Buy Me a Coffee</b></sub></td>
-<td align="center"><a href="https://ko-fi.com/X6W22CJH5X"><img src="screenshots/kofi-qr.png" width="180" alt="Ko-fi QR code"/></a><br/><sub><b>Ko-fi</b></sub></td>
-</tr>
-</table>
+<a href="https://ko-fi.com/X6W22CJH5X"><img src="screenshots/kofi-qr.png" width="180" alt="Ko-fi QR code"/></a>
 
 <br/>
 
-<sub>Scan either QR code or pick your preferred platform above.</sub>
+<sub>Scan the Ko-fi QR code or pick your preferred platform above.</sub>
 
 </div>
 

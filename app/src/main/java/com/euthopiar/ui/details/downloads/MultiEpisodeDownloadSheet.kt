@@ -96,6 +96,7 @@ import com.euthopiar.core.model.MediaDetail
 import com.euthopiar.data.local.PlaybackHistoryEntity
 import com.euthopiar.download.DownloadItem
 import com.euthopiar.download.DownloadState
+import com.euthopiar.ui.components.EuthopiarSlideUpSheet
 import com.euthopiar.ui.navigation.LocalNavbarVisible
 import com.euthopiar.ui.theme.AppGlassTypography
 import com.euthopiar.ui.theme.AppTypography
@@ -103,24 +104,16 @@ import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
-import com.euthopiar.ui.theme.EuthopiarRadii
-import com.euthopiar.ui.theme.LocalAmoledMode
+import com.euthopiar.ui.theme.EuthopiarSlideUpTokens
 import com.euthopiar.ui.theme.LocalReduceMotion
-import com.euthopiar.ui.theme.LocalUiBlurEnabled
 import com.euthopiar.ui.theme.Motion
 import com.euthopiar.ui.theme.ShapeCard
 import com.euthopiar.ui.theme.ShapeFull
 import com.euthopiar.ui.theme.ShapeM
 import com.euthopiar.ui.theme.ShapeS
-import com.euthopiar.ui.theme.ShapeSheet
-import com.euthopiar.ui.theme.ShapeXS
 import com.euthopiar.ui.theme.TextPrimary
-import com.euthopiar.ui.theme.adaptiveHorizontalSafePadding
-import com.euthopiar.ui.theme.euthopiarGlassCard
-import com.euthopiar.ui.theme.rememberGpuToggleProgress
 import com.euthopiar.ui.theme.tabularNumbers
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
@@ -145,13 +138,8 @@ fun MultiEpisodeDownloadSheet(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null
 ) {
-    val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val isAmoled = LocalAmoledMode.current
-    val uiBlurEnabled = LocalUiBlurEnabled.current
     val reduceMotion = LocalReduceMotion.current
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
     val navbarVisible = LocalNavbarVisible.current
 
     DisposableEffect(Unit) {
@@ -218,283 +206,150 @@ fun MultiEpisodeDownloadSheet(
         seasonEpisodes.filter { selectedIds.contains(it.id) }
     }
 
-    val sheetProgress = remember { Animatable(0f) }
-    val dragOffsetYState = remember { mutableFloatStateOf(0f) }
-    var isDismissing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        if (reduceMotion) {
-            sheetProgress.snapTo(1f)
-        } else {
-            withFrameNanos { }
-            sheetProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f)
-            )
-        }
-    }
-
-    val dismissWithAnim: () -> Unit = {
-        if (!isDismissing) {
-            isDismissing = true
-            coroutineScope.launch {
-                if (reduceMotion) {
-                    onDismiss()
-                } else {
-                    sheetProgress.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(durationMillis = 190, easing = Motion.DrawerCurve)
-                    )
-                    onDismiss()
-                }
-            }
-        }
-    }
-
-    BackHandler { dismissWithAnim() }
-
-    val maxSheetHeight = (configuration.screenHeightDp * 0.84f).dp
-    val maxSheetHeightPx = with(density) { maxSheetHeight.toPx() }
-    val sheetShape = ShapeSheet
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .zIndex(100f)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = dismissWithAnim
-            )
-    ) {
-        // Dim scrim animated purely in draw phase (zero per-frame recomposition)
-        Box(
+    EuthopiarSlideUpSheet(
+        onDismiss = onDismiss,
+        modifier = modifier,
+        heightRatio = 0.84f,
+        hazeState = hazeState,
+        paneTitleText = "Download episodes"
+    ) { sheetScope ->
+        // Header row with clean inline dismiss action
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val animValue = sheetProgress.value
-                    val scrimAlpha = if (reduceMotion) {
-                        EuthopiarGlassTokens.ScrimAlpha
-                    } else {
-                        (EuthopiarGlassTokens.ScrimAlpha * (animValue / (250f / 340f)))
-                            .coerceIn(0f, EuthopiarGlassTokens.ScrimAlpha)
-                    }
-                    if (scrimAlpha > 0f) {
-                        drawRect(Color.Black.copy(alpha = scrimAlpha))
-                    }
-                }
+                .fillMaxWidth()
+                .padding(horizontal = EuthopiarSlideUpTokens.HorizontalPadding)
+                .padding(bottom = Dimens.spacing12),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    text = "Download episodes",
+                    style = EuthopiarGlassTokens.HeaderTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(Dimens.spacing2))
+                Text(
+                    text = "${detail.title} — Season $activeSeason (${seasonEpisodes.size} eps)",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = EuthopiarGlassTokens.HeaderSubtitle.tabularNumbers()
+                )
+            }
+            Text(
+                text = "Done",
+                style = AppTypography.labelLarge.copy(
+                    fontSize = 14.sp,
+                    color = TextPrimary.copy(alpha = 0.88f)
+                ),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = { sheetScope.dismiss(onDismiss) })
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            )
+        }
+
+        HorizontalDivider(
+            thickness = EuthopiarGlassTokens.HairlineWidth,
+            color = EuthopiarGlassTokens.HairlineDivider
         )
 
-        // Sheet Surface animated purely via GPU graphicsLayer with Haze blur clipped strictly to sheet bounds
-        Box(
+        Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .adaptiveHorizontalSafePadding(includeRailClearance = false)
-                .widthIn(max = Dimens.maxSheetWidth)
+                .weight(1f, fill = false)
                 .fillMaxWidth()
-                .heightIn(max = maxSheetHeight)
-                // Pure translationY only on blurred Haze sheet root (zero scale/alpha saveLayer lag!)
-                .graphicsLayer {
-                    val slideDistance = if (size.height > 0f) size.height else maxSheetHeightPx
-                    translationY = (1f - sheetProgress.value) * slideDistance + dragOffsetYState.floatValue
-                }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { /* consume touch */ }
-                )
-                .draggable(
-                    state = rememberDraggableState { delta ->
-                        val current = dragOffsetYState.floatValue
-                        val next = current + if (current + delta < 0f) delta * 0.18f else delta
-                        dragOffsetYState.floatValue = next.coerceAtLeast(-24f)
-                    },
-                    orientation = Orientation.Vertical,
-                    onDragStopped = { velocity ->
-                        val dragOffset = dragOffsetYState.floatValue
-                        val projected = dragOffset + (velocity * 0.15f)
-                        if (dragOffset > 120f || (dragOffset > 24f && velocity > 900f) || projected > 220f) {
-                            dismissWithAnim()
-                        } else {
-                            coroutineScope.launch {
-                                Animatable(dragOffset).animateTo(
-                                    targetValue = 0f,
-                                    initialVelocity = velocity,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    )
-                                ) {
-                                    dragOffsetYState.floatValue = value
-                                }
-                            }
-                        }
-                    }
-                )
-                .euthopiarGlassCard(
-                    shape = sheetShape,
-                    hazeState = hazeState,
-                    isAmoled = isAmoled
-                )
+                .padding(horizontal = EuthopiarSlideUpTokens.HorizontalPadding, vertical = Dimens.spacing12)
         ) {
-            Column(
+            BatchDownloadControlsHeader(
+                availableSeasons = availableSeasons,
+                activeSeason = activeSeason,
+                selectedFilter = selectedFilter,
+                preferredQuality = preferredQuality,
+                preferSameProvider = preferSameProvider,
+                batchState = batchState,
+                reduceMotion = reduceMotion,
+                onSelectSeason = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    activeSeason = it
+                },
+                onSelectFilter = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    selectedFilter = it
+                },
+                onSelectQuality = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    userSelectedQuality = it
+                },
+                onTogglePreferSameProvider = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    preferSameProvider = !preferSameProvider
+                },
+            )
+
+            Spacer(modifier = Modifier.height(Dimens.spacing8))
+            HorizontalDivider(
+                thickness = EuthopiarGlassTokens.HairlineWidth,
+                color = EuthopiarGlassTokens.HairlineDivider
+            )
+
+            // Virtualized Episode Checklist with live download state
+            LazyColumn(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .fillMaxWidth()
-                    .navigationBarsPadding()
             ) {
-                // Drag Handle
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = Dimens.spacing12, bottom = Dimens.spacing8),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = Dimens.dragHandleWidth, height = Dimens.dragHandleHeight)
-                            .clip(ShapeFull)
-                            .background(Color.White.copy(alpha = 0.28f))
-                    )
-                }
-
-                // Header row with clean inline dismiss action
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.spacing20)
-                        .padding(bottom = Dimens.spacing12),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            text = "Download episodes",
-                            style = EuthopiarGlassTokens.HeaderTitle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                items(
+                    items = seasonEpisodes,
+                    key = { "${it.seasonNumber}_${it.episodeNumber}_${it.id}" },
+                    contentType = { "batch_ep_row" }
+                ) { ep ->
+                    val playback = episodePlaybackMap[ep.seasonNumber to ep.episodeNumber]
+                    val isWatched = BatchEpisodeDownloadPlanner.isEpisodeWatched(playback)
+                    val downloadItem = BatchEpisodeDownloadPlanner.findEpisodeDownload(ep, downloadedLookup)
+                    val isCompleted = downloadItem?.state == DownloadState.COMPLETED
+                    val isActiveOrPaused = downloadItem != null && (
+                        downloadItem.state == DownloadState.QUEUED ||
+                            downloadItem.state == DownloadState.DOWNLOADING ||
+                            downloadItem.state == DownloadState.PAUSED
                         )
-                        Spacer(modifier = Modifier.height(Dimens.spacing2))
-                        Text(
-                            text = "${detail.title} — Season $activeSeason (${seasonEpisodes.size} eps)",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = EuthopiarGlassTokens.HeaderSubtitle.tabularNumbers()
-                        )
-                    }
-                    Text(
-                        text = "Done",
-                        style = AppTypography.labelLarge.copy(
-                            fontSize = 14.sp,
-                            color = TextPrimary.copy(alpha = 0.88f)
-                        ),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button, onClick = dismissWithAnim)
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    val isSelected = selectedIds.contains(ep.id)
+
+                    BatchEpisodeCheckRow(
+                        episode = ep,
+                        isSelected = isSelected,
+                        isWatched = isWatched,
+                        downloadItem = downloadItem,
+                        enabled = !batchState.isRunning && !isCompleted && !isActiveOrPaused,
+                        onToggle = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            selectedFilter = BatchEpisodeFilter.CUSTOM
+                            selectedIds = if (isSelected) selectedIds - ep.id else selectedIds + ep.id
+                        }
                     )
-                }
-
-                HorizontalDivider(
-                    thickness = EuthopiarGlassTokens.HairlineWidth,
-                    color = EuthopiarGlassTokens.HairlineDivider
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing12)
-                ) {
-                    BatchDownloadControlsHeader(
-                        availableSeasons = availableSeasons,
-                        activeSeason = activeSeason,
-                        selectedFilter = selectedFilter,
-                        preferredQuality = preferredQuality,
-                        preferSameProvider = preferSameProvider,
-                        batchState = batchState,
-                        reduceMotion = reduceMotion,
-                        onSelectSeason = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            activeSeason = it
-                        },
-                        onSelectFilter = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            selectedFilter = it
-                        },
-                        onSelectQuality = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            userSelectedQuality = it
-                        },
-                        onTogglePreferSameProvider = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            preferSameProvider = !preferSameProvider
-                        },
-                    )
-
-                    Spacer(modifier = Modifier.height(Dimens.spacing8))
                     HorizontalDivider(
                         thickness = EuthopiarGlassTokens.HairlineWidth,
-                        color = EuthopiarGlassTokens.HairlineDivider
-                    )
-
-                    // Virtualized Episode Checklist with live download state
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .fillMaxWidth()
-                    ) {
-                        items(
-                            items = seasonEpisodes,
-                            key = { "${it.seasonNumber}_${it.episodeNumber}_${it.id}" },
-                            contentType = { "batch_ep_row" }
-                        ) { ep ->
-                            val playback = episodePlaybackMap[ep.seasonNumber to ep.episodeNumber]
-                            val isWatched = BatchEpisodeDownloadPlanner.isEpisodeWatched(playback)
-                            val downloadItem = BatchEpisodeDownloadPlanner.findEpisodeDownload(ep, downloadedLookup)
-                            val isCompleted = downloadItem?.state == DownloadState.COMPLETED
-                            val isActiveOrPaused = downloadItem != null && (
-                                downloadItem.state == DownloadState.QUEUED ||
-                                    downloadItem.state == DownloadState.DOWNLOADING ||
-                                    downloadItem.state == DownloadState.PAUSED
-                                )
-                            val isSelected = selectedIds.contains(ep.id)
-
-                            BatchEpisodeCheckRow(
-                                episode = ep,
-                                isSelected = isSelected,
-                                isWatched = isWatched,
-                                downloadItem = downloadItem,
-                                enabled = !batchState.isRunning && !isCompleted && !isActiveOrPaused,
-                                onToggle = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    selectedFilter = BatchEpisodeFilter.CUSTOM
-                                    selectedIds = if (isSelected) selectedIds - ep.id else selectedIds + ep.id
-                                }
-                            )
-                            HorizontalDivider(
-                                thickness = EuthopiarGlassTokens.HairlineWidth,
-                                color = Color.White.copy(alpha = 0.08f)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    BatchDownloadActionCta(
-                        batchState = batchState,
-                        selectedCount = selectedEpisodes.size,
-                        reduceMotion = reduceMotion,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            if (batchState.isRunning) {
-                                onCancelBatchDownload()
-                            } else {
-                                onStartBatchDownload(selectedEpisodes, preferredQuality, preferSameProvider)
-                            }
-                        },
+                        color = Color.White.copy(alpha = 0.08f)
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            BatchDownloadActionCta(
+                batchState = batchState,
+                selectedCount = selectedEpisodes.size,
+                reduceMotion = reduceMotion,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    if (batchState.isRunning) {
+                        onCancelBatchDownload()
+                    } else {
+                        onStartBatchDownload(selectedEpisodes, preferredQuality, preferSameProvider)
+                    }
+                },
+            )
         }
     }
 }
@@ -566,63 +421,24 @@ private fun BatchDownloadControlsHeader(
         animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 320f),
         label = "batchFilterSlide"
     )
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-            .padding(3.dp)
-            .onSizeChanged { segWidthPx = it.width }
-    ) {
-        if (segWidthPx > 0) {
-            val pillW = with(density) { (segWidthPx.toFloat() / filterEntries.size.toFloat()).toDp() }
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(indicatorOffsetPx.roundToInt(), 0) }
-                    .width(pillW)
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(TextPrimary)
+    val filterOptions = remember(filterEntries) {
+        filterEntries.map { filter ->
+            com.euthopiar.ui.components.EuthopiarSegmentOption(
+                value = filter,
+                label = filter.label
             )
         }
-        Row(modifier = Modifier.fillMaxSize()) {
-            filterEntries.forEach { filter ->
-                val isSel = selectedFilter == filter
-                val labelCol by animateColorAsState(
-                    targetValue = if (isSel) EuthopiarGlassTokens.TextDark else EuthopiarGlassTokens.TextWhite72,
-                    animationSpec = if (reduceMotion) snap() else tween(140),
-                    label = "filterLabelCol"
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            enabled = !batchState.isRunning,
-                            role = Role.Tab
-                        ) {
-                            onSelectFilter(filter)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = filter.label,
-                        style = AppTypography.labelSmall.copy(
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                            color = labelCol
-                        ),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
     }
+    com.euthopiar.ui.components.EuthopiarSegmentedControl(
+        options = filterOptions,
+        selectedValue = selectedFilter,
+        onSelect = onSelectFilter,
+        enabled = !batchState.isRunning,
+        shape = com.euthopiar.ui.components.EuthopiarSegmentShape.ROUNDED,
+        size = com.euthopiar.ui.components.EuthopiarSegmentSize.REGULAR,
+        equalWidth = true,
+        selectionRole = Role.Tab
+    )
 
     Spacer(modifier = Modifier.height(10.dp))
     Row(
@@ -846,40 +662,12 @@ private fun MonochromeGlassSwitch(
     checked: Boolean,
     enabled: Boolean
 ) {
-    val reduceMotion = LocalReduceMotion.current
-    val density = LocalDensity.current
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) TextPrimary else EuthopiarColors.SurfaceSelected,
-        animationSpec = if (reduceMotion) snap() else tween(Motion.DurationExit, easing = Motion.EaseOutQuint),
-        label = "switchTrack"
+    com.euthopiar.ui.components.EuthopiarSwitch(
+        checked = checked,
+        onCheckedChange = null,
+        enabled = enabled,
+        size = com.euthopiar.ui.components.EuthopiarSwitchSize.COMPACT
     )
-    val thumbColor by animateColorAsState(
-        targetValue = if (checked) Color.Black else EuthopiarColors.TextWhite88,
-        animationSpec = if (reduceMotion) snap() else tween(Motion.DurationExit, easing = Motion.EaseOutQuint),
-        label = "switchThumb"
-    )
-    val thumbProgress by rememberGpuToggleProgress(checked)
-    val knobInsetPx = with(density) { 3.dp.toPx() }
-    val travelPx = with(density) { (Dimens.toggleWidth - Dimens.toggleKnobSize - 6.dp).toPx() }
-
-    Box(
-        modifier = Modifier
-            .size(width = Dimens.toggleWidth, height = Dimens.toggleHeight)
-            .clip(ShapeFull)
-            .background(trackColor.copy(alpha = if (enabled) trackColor.alpha else trackColor.alpha * 0.5f))
-            .border(Dimens.HairlineWidth, Color.White.copy(alpha = if (checked) 0.0f else 0.18f), ShapeFull),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Box(
-            modifier = Modifier
-                .graphicsLayer {
-                    translationX = knobInsetPx + travelPx * thumbProgress
-                }
-                .size(Dimens.toggleKnobSize)
-                .clip(ShapeFull)
-                .background(thumbColor)
-        )
-    }
 }
 
 @Composable

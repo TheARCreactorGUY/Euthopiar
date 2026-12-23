@@ -778,7 +778,9 @@
     <string name="support_provider_razorpay_subtitle">India · UPI, GPay, PhonePe, Paytm &amp; Cards</string>
     <string name="support_provider_razorpay_soon">Coming soon — UPI &amp; Indian cards</string>
     <string name="support_copy_email_hint">Signed-in email: %1$s</string>
-    <string name="support_claim_id_hint">Support ID, Ko-fi tx ID, or Razorpay ID (pay_...)</string>
+    <string name="support_provider_patreon_title">Patreon</string>
+    <string name="support_provider_patreon_subtitle">Global · Cards, PayPal &amp; Memberships</string>
+    <string name="support_claim_id_hint">Ko-fi tx ID, Patreon ID, or GitHub handle</string>
 
     <!-- Home Screen Catalog & Widget Localization (Issue #52) -->
     <string name="action_see_all">See all</string>
@@ -1013,4 +1015,61 @@
     <string name="catalog_addon_top_series">Top Rated Series</string>
     <string name="catalog_addon_popular_anime">Popular Anime</string>
     <!-- End Home Screen Catalog & Widget Localization -->
+
+    <!-- OAuth Tracker Connect Dialogs (pending translation wave) -->
+    <string name="oauth_pkce_subtitle" translatable="false">OAuth 2.0 PKCE</string>
+    <string name="oauth_continue_browser" translatable="false">Continue in browser</string>
+    <string name="oauth_trakt_helper" translatable="false">Authorize Trakt in your browser to return automatically with your session.</string>
+    <string name="oauth_simkl_helper" translatable="false">Authorize Simkl in your browser to return automatically with your session.</string>
+    <string name="oauth_paste_label" translatable="false">Or paste redirect URL / code</string>
+    <string name="oauth_paste_placeholder" translatable="false">Paste redirect URL or code…</string>
+    <string name="oauth_paste_btn" translatable="false">Paste</string>
+    <string name="oauth_clear_field_desc" translatable="false">Clear field</string>
+    <string name="oauth_close_desc" translatable="false">Close %1$s sign-in</string>
+    <string name="oauth_verifying" translatable="false">Verifying…</string>
+    <string name="oauth_verify_link" translatable="false">Verify &amp; link</string>
+    <string name="oauth_browser_err" translatable="false">No browser found to open the authorization link.</string>
+
+    <!-- Google AI Studio Key Sheet (pending translation wave) -->
+    <string name="gemini_sheet_title" translatable="false">Google AI Studio key</string>
+    <string name="gemini_sheet_saved_sub" translatable="false">Key %1$s saved on this phone</string>
+    <string name="gemini_sheet_free_sub" translatable="false">Free with any Google account · No card needed</string>
+    <string name="gemini_close_desc" translatable="false">Close</string>
+    <string name="gemini_models_title" translatable="false">Working models on your key</string>
+    <string name="gemini_models_empty" translatable="false">Tap Refresh to scan all live models</string>
+    <string name="gemini_models_count_one" translatable="false">1 verified model unlocked on your tier</string>
+    <string name="gemini_models_count_many" translatable="false">%1$d verified models unlocked on your tier</string>
+    <string name="gemini_refresh" translatable="false">Refresh</string>
+    <string name="gemini_scanning" translatable="false">Scanning…</string>
+    <string name="gemini_auto" translatable="false">Auto</string>
+    <string name="gemini_auto_uses" translatable="false">Uses %1$s (auto-fallback if busy)</string>
+    <string name="gemini_auto_fallback" translatable="false">Picks the newest working model automatically</string>
+    <string name="gemini_badge_recommended" translatable="false">Recommended</string>
+    <string name="gemini_change_key" translatable="false">Change key</string>
+    <string name="gemini_hide_key_form" translatable="false">Hide key form</string>
+    <string name="gemini_remove" translatable="false">Remove</string>
+    <string name="gemini_remove_title" translatable="false">Remove saved API key?</string>
+    <string name="gemini_remove_msg" translatable="false">Deletes your Google AI Studio key from this device. Recommendations will stay paused until you add a key again.</string>
+    <string name="gemini_remove_confirm" translatable="false">Remove</string>
+    <string name="gemini_step1_title" translatable="false">Open Google AI Studio</string>
+    <string name="gemini_step1_sub" translatable="false">Sign in with Google to get a free key.</string>
+    <string name="gemini_open" translatable="false">Open</string>
+    <string name="gemini_step2_title" translatable="false">Tap \"Create API key\" and copy it</string>
+    <string name="gemini_step2_sub" translatable="false">Starts with AIza… (or AQ… for newer keys)</string>
+    <string name="gemini_step3_title" translatable="false">Paste your key</string>
+    <string name="gemini_step3_sub" translatable="false">Automatically tests every live Gemini model available on your key.</string>
+    <string name="gemini_key_placeholder" translatable="false">Paste API key…</string>
+    <string name="gemini_paste" translatable="false">Paste</string>
+    <string name="gemini_connect" translatable="false">Connect</string>
+    <string name="gemini_testing_models" translatable="false">Testing live models on your key…</string>
+    <string name="gemini_privacy_note" translatable="false">Encrypted on this phone only. Never synced or sent to Euthopiar.</string>
+    <string name="gemini_show_key_desc" translatable="false">Show key</string>
+    <string name="gemini_hide_key_desc" translatable="false">Hide key</string>
+    <string name="gemini_connected_one" translatable="false">Connected · 1 working model%1$s</string>
+    <string name="gemini_connected_many" translatable="false">Connected · %1$d working models%2$s</string>
+    <string name="gemini_paid_only_hidden" translatable="false"> · paid-only hidden</string>
+    <string name="gemini_updated_one" translatable="false">Updated · 1 working model verified</string>
+    <string name="gemini_updated_many" translatable="false">Updated · %1$d working models verified</string>
+    <string name="gemini_no_saved_key" translatable="false">No saved API key found.</string>
+    <string name="gemini_refresh_err" translatable="false">Couldn\'t refresh models.</string>
 </resources>

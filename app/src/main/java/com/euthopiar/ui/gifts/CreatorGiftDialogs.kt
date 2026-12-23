@@ -335,7 +335,14 @@ fun PostUnboxEquipDialog(
             } else {
                 bundled[CosmeticSlot.AVATAR_PRESET].orEmpty()
             }
-            (banners + avatars).map { item ->
+            val icons = if (entitlements.hasAllCosmeticsAccess) {
+                entitlements.unlockedAppIcons().ifEmpty {
+                    bundled[CosmeticSlot.APP_ICON].orEmpty()
+                }
+            } else {
+                bundled[CosmeticSlot.APP_ICON].orEmpty()
+            }
+            (banners + avatars + icons).map { item ->
                 GiftEntitlement.CosmeticUnlock(
                     slot = item.slot,
                     key = item.key,
@@ -360,10 +367,14 @@ fun PostUnboxEquipDialog(
     val avatarItems = remember(equippableCosmetics) {
         equippableCosmetics.filter { it.slot == CosmeticSlot.AVATAR_PRESET }
     }
-    val activeSlots = remember(sceneItems, avatarItems) {
+    val iconItems = remember(equippableCosmetics) {
+        equippableCosmetics.filter { it.slot == CosmeticSlot.APP_ICON }
+    }
+    val activeSlots = remember(sceneItems, avatarItems, iconItems) {
         buildList {
             if (sceneItems.isNotEmpty()) add(CosmeticSlot.PIXEL_BANNER)
             if (avatarItems.isNotEmpty()) add(CosmeticSlot.AVATAR_PRESET)
+            if (iconItems.isNotEmpty()) add(CosmeticSlot.APP_ICON)
         }
     }
     val hasMultipleSlots = activeSlots.size > 1
@@ -388,20 +399,27 @@ fun PostUnboxEquipDialog(
 
     var activeSlotTab by remember(grant.id) {
         mutableStateOf(
-            if (sceneItems.isNotEmpty()) CosmeticSlot.PIXEL_BANNER else CosmeticSlot.AVATAR_PRESET
+            when {
+                sceneItems.isNotEmpty() -> CosmeticSlot.PIXEL_BANNER
+                avatarItems.isNotEmpty() -> CosmeticSlot.AVATAR_PRESET
+                else -> CosmeticSlot.APP_ICON
+            }
         )
     }
     var selectedSceneIndex by remember(grant.id) { mutableIntStateOf(0) }
     var selectedAvatarIndex by remember(grant.id) { mutableIntStateOf(0) }
+    var selectedIconIndex by remember(grant.id) { mutableIntStateOf(0) }
     var pendingTransfer by remember(grant.id) { mutableStateOf<Pair<UserProfile, UserProfile>?>(null) }
 
     val activeList = when (activeSlotTab) {
         CosmeticSlot.PIXEL_BANNER -> sceneItems
         CosmeticSlot.AVATAR_PRESET -> avatarItems
+        CosmeticSlot.APP_ICON -> iconItems
     }
     val activeIndex = when (activeSlotTab) {
         CosmeticSlot.PIXEL_BANNER -> selectedSceneIndex
         CosmeticSlot.AVATAR_PRESET -> selectedAvatarIndex
+        CosmeticSlot.APP_ICON -> selectedIconIndex
     }
     val selectedCosmetic = activeList.getOrNull(activeIndex) ?: equippableCosmetics.firstOrNull()
 
@@ -438,13 +456,14 @@ fun PostUnboxEquipDialog(
                     activeProfile?.avatarId ?: "default1"
                 }
 
-                CosmeticHeroStage(
+                    CosmeticHeroStage(
                     badgeLabel = stageBadgeLabel,
                     accentColor = accentColor,
                     slot = selectedCosmetic.slot,
                     bannerKey = previewBannerKey,
                     avatarKey = previewAvatarKey,
                     avatarArtUrl = if (selectedCosmetic.slot == CosmeticSlot.AVATAR_PRESET) selectedCosmetic.artUrl else null,
+                    appIconKey = if (selectedCosmetic.slot == CosmeticSlot.APP_ICON) cleanKey else null,
                     profileName = activeProfile?.name ?: "Your profile",
                     itemTitle = formatCosmeticTitle(selectedCosmetic.label, cleanKey),
                     reduceMotion = reduceMotion,
@@ -472,7 +491,7 @@ fun PostUnboxEquipDialog(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                val unlockSummary = remember(sceneItems.size, avatarItems.size, nonCosmeticLabels, selectedCosmetic) {
+                val unlockSummary = remember(sceneItems.size, avatarItems.size, iconItems.size, nonCosmeticLabels, selectedCosmetic) {
                     buildString {
                         val parts = mutableListOf<String>()
                         if (sceneItems.isNotEmpty()) {
@@ -480,6 +499,9 @@ fun PostUnboxEquipDialog(
                         }
                         if (avatarItems.isNotEmpty()) {
                             parts += if (avatarItems.size == 1) "1 collector avatar" else "${avatarItems.size} collector avatars"
+                        }
+                        if (iconItems.isNotEmpty()) {
+                            parts += if (iconItems.size == 1) "1 app icon" else "${iconItems.size} app icons"
                         }
                         if (parts.isNotEmpty()) {
                             append(parts.joinToString(" · "))
@@ -534,63 +556,34 @@ fun PostUnboxEquipDialog(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     if (hasMultipleSlots) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(ShapeFull)
-                                .background(EuthopiarColors.SurfaceSubtle)
-                                .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineDivider, ShapeFull)
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            activeSlots.map { slot ->
-                                when (slot) {
-                                    CosmeticSlot.PIXEL_BANNER -> slot to "Scenes · ${sceneItems.size}"
-                                    CosmeticSlot.AVATAR_PRESET -> slot to "Avatars · ${avatarItems.size}"
-                                }
-                            }.forEach { (slot, label) ->
-                                val selected = activeSlotTab == slot
-                                val tabBg by animateColorAsState(
-                                    targetValue = if (selected) Color.White else Color.Transparent,
-                                    animationSpec = if (reduceMotion) snap() else tween(Motion.DurationMicro, easing = Motion.EaseOutQuint),
-                                    label = "unboxSlotBg_${slot.wireName}",
+                        val slotOptions = activeSlots.map { slot ->
+                            when (slot) {
+                                CosmeticSlot.PIXEL_BANNER -> com.euthopiar.ui.components.EuthopiarSegmentOption(
+                                    value = slot,
+                                    label = "Scenes",
+                                    badgeCount = sceneItems.size,
                                 )
-                                val tabInk by animateColorAsState(
-                                    targetValue = if (selected) EuthopiarColors.TextDark else EuthopiarColors.TextWhite72,
-                                    animationSpec = if (reduceMotion) snap() else tween(Motion.DurationMicro, easing = Motion.EaseOutQuint),
-                                    label = "unboxSlotInk_${slot.wireName}",
+                                CosmeticSlot.AVATAR_PRESET -> com.euthopiar.ui.components.EuthopiarSegmentOption(
+                                    value = slot,
+                                    label = "Avatars",
+                                    badgeCount = avatarItems.size,
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(34.dp)
-                                        .clip(ShapeFull)
-                                        .background(tabBg)
-                                        .pressable(
-                                            scaleDown = EuthopiarMotionTokens.PressScaleCompact,
-                                            role = Role.Tab,
-                                            onClick = {
-                                                if (!selected) {
-                                                    try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
-                                                    activeSlotTab = slot
-                                                }
-                                            },
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = TextStyle(
-                                            fontFamily = AppFontFamily,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            fontSize = 12.sp,
-                                            color = tabInk,
-                                        ).tabularNumbers(),
-                                        maxLines = 1,
-                                    )
-                                }
+                                CosmeticSlot.APP_ICON -> com.euthopiar.ui.components.EuthopiarSegmentOption(
+                                    value = slot,
+                                    label = "Icons",
+                                    badgeCount = iconItems.size,
+                                )
                             }
                         }
+                        com.euthopiar.ui.components.EuthopiarSegmentedControl(
+                            options = slotOptions,
+                            selectedValue = activeSlotTab,
+                            onSelect = { activeSlotTab = it },
+                            shape = com.euthopiar.ui.components.EuthopiarSegmentShape.PILL,
+                            size = com.euthopiar.ui.components.EuthopiarSegmentSize.REGULAR,
+                            equalWidth = true,
+                            selectionRole = Role.Tab,
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
                     }
 
@@ -756,10 +749,97 @@ fun PostUnboxEquipDialog(
                                 }
                             }
                         }
+
+                        CosmeticSlot.APP_ICON -> {
+                            val iconCtx = androidx.compose.ui.platform.LocalContext.current
+                            val currentIconId = remember(grant.id) {
+                                com.euthopiar.data.icons.AppIconManager.getActiveIconId(iconCtx)
+                            }
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp),
+                            ) {
+                                itemsIndexed(
+                                    items = iconItems,
+                                    key = { idx, item -> "icon_${CosmeticSanitizer.sanitizeCosmeticKey(item.key) ?: item.key}_$idx" },
+                                ) { idx, item ->
+                                    val cleanKey = CosmeticSanitizer.sanitizeCosmeticKey(item.key) ?: item.key
+                                    val chosen = idx == selectedIconIndex
+                                    val spec = com.euthopiar.data.icons.AppIconManager.findByCosmeticKey(cleanKey)
+                                    val isApplied = spec?.id == currentIconId
+                                    val sqShape = RoundedCornerShape(14.dp)
+                                    Column(
+                                        modifier = Modifier
+                                            .width(62.dp)
+                                            .pressable(
+                                                scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                                                role = Role.Tab,
+                                                onClick = {
+                                                    try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
+                                                    selectedIconIndex = idx
+                                                },
+                                            ),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Box(contentAlignment = Alignment.TopEnd) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(54.dp)
+                                                    .clip(sqShape)
+                                                    .background(Color(0xFF0E1015))
+                                                    .border(
+                                                        width = if (chosen) 1.6.dp else EuthopiarGlassTokens.HairlineWidth,
+                                                        color = if (chosen) GoldAccent else (spec?.accentColor?.copy(alpha = 0.45f) ?: EuthopiarGlassTokens.HairlineBorder),
+                                                        shape = sqShape,
+                                                    ),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                com.euthopiar.ui.icons.AppIconArtwork(
+                                                    icon = spec,
+                                                    contentDescription = item.label,
+                                                    usePreviewTeaser = false,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            }
+                                            if (isApplied) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(16.dp)
+                                                        .clip(CircleShape)
+                                                        .background(GoldAccent),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Active",
+                                                        tint = EuthopiarColors.TextDark,
+                                                        modifier = Modifier.size(10.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                        Text(
+                                            text = formatCosmeticTitle(item.label, cleanKey).substringBefore(" "),
+                                            style = TextStyle(
+                                                fontFamily = AppFontFamily,
+                                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+                                                fontSize = 10.sp,
+                                                color = if (chosen) Color.White else EuthopiarColors.TextWhite54,
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                // 4. Equip Section (1-tap primary action for single profile, or sleek household picker)
+                // 4. Equip Section (1-tap primary action for device icons / single profile, or sleek household picker)
                 if (selectedCosmetic != null) {
                     val slotWire = selectedCosmetic.slot.wireName
                     val cleanKey = CosmeticSanitizer.sanitizeCosmeticKey(selectedCosmetic.key) ?: selectedCosmetic.key
@@ -767,11 +847,31 @@ fun PostUnboxEquipDialog(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    if (profiles.size == 1) {
+                    if (selectedCosmetic.slot == CosmeticSlot.APP_ICON) {
+                        val iconCtx = androidx.compose.ui.platform.LocalContext.current
+                        val iconSpec = com.euthopiar.data.icons.AppIconManager.findByCosmeticKey(cleanKey)
+                        val isApplied = iconSpec != null && com.euthopiar.data.icons.AppIconManager.getActiveIconId(iconCtx) == iconSpec.id
+                        CosmeticActionButtons(
+                            primaryLabel = if (isApplied) "Active on this device" else "Apply $cosmeticTitle icon",
+                            primaryEnabled = !isApplied && iconSpec != null,
+                            secondaryLabel = if (equippableCosmetics.size > 1) "Done · Keep in Vault" else "Keep in Vault",
+                            onPrimaryClick = {
+                                if (iconSpec != null) {
+                                    try { haptic.performHapticFeedback(HapticFeedbackType.LongPress) } catch (_: Exception) {}
+                                    if (com.euthopiar.data.icons.AppIconManager.applyAppIcon(iconCtx, iconSpec.id)) {
+                                        onEquippedFeedback("Applied $cosmeticTitle app icon")
+                                    }
+                                    if (equippableCosmetics.size <= 1) animateDismiss()
+                                }
+                            },
+                            onSecondaryClick = animateDismiss,
+                        )
+                    } else if (profiles.size == 1) {
                         val soleProfile = profiles.first()
                         val alreadyEquipped = when (selectedCosmetic.slot) {
                             CosmeticSlot.AVATAR_PRESET -> soleProfile.avatarId == cleanKey
                             CosmeticSlot.PIXEL_BANNER -> soleProfile.equippedCosmetics[slotWire] == cleanKey
+                            CosmeticSlot.APP_ICON -> false
                         }
 
                         CosmeticActionButtons(
@@ -869,12 +969,14 @@ fun QuickCosmeticEquipDialog(
                 badgeLabel = when (cosmetic.slot) {
                     CosmeticSlot.PIXEL_BANNER -> "Pixel Scene"
                     CosmeticSlot.AVATAR_PRESET -> "Collector Avatar"
+                    CosmeticSlot.APP_ICON -> "App Icon"
                 },
                 accentColor = GoldAccent,
                 slot = cosmetic.slot,
                 bannerKey = previewBannerKey,
                 avatarKey = previewAvatarKey,
                 avatarArtUrl = if (cosmetic.slot == CosmeticSlot.AVATAR_PRESET) cosmetic.artUrl else null,
+                appIconKey = if (cosmetic.slot == CosmeticSlot.APP_ICON) cleanKey else null,
                 profileName = activeProfile?.name ?: "Your profile",
                 itemTitle = displayTitle,
                 reduceMotion = reduceMotion,
@@ -897,17 +999,40 @@ fun QuickCosmeticEquipDialog(
                     text = when (cosmetic.slot) {
                         CosmeticSlot.PIXEL_BANNER -> "Appears on your Profile header, Settings & Switcher"
                         CosmeticSlot.AVATAR_PRESET -> "Exclusive collector avatar for your household profile"
+                        CosmeticSlot.APP_ICON -> "Replaces your launcher icon on this device"
                     },
                     style = AppGlassTypography.caption.copy(color = EuthopiarColors.TextWhite54),
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                if (profiles.size == 1) {
+                if (cosmetic.slot == CosmeticSlot.APP_ICON) {
+                    val iconCtx = androidx.compose.ui.platform.LocalContext.current
+                    val iconSpec = com.euthopiar.data.icons.AppIconManager.findByCosmeticKey(cleanKey)
+                    val isApplied = iconSpec != null && com.euthopiar.data.icons.AppIconManager.getActiveIconId(iconCtx) == iconSpec.id
+                    CosmeticActionButtons(
+                        primaryLabel = if (isApplied) "Reset to Obsidian" else "Apply on this device",
+                        primaryEnabled = iconSpec != null,
+                        secondaryLabel = "Close",
+                        onPrimaryClick = {
+                            try { haptic.performHapticFeedback(HapticFeedbackType.LongPress) } catch (_: Exception) {}
+                            if (isApplied) {
+                                com.euthopiar.data.icons.AppIconManager.applyAppIcon(iconCtx, com.euthopiar.data.icons.AppIconManager.DEFAULT_ICON_ID)
+                                onEquippedFeedback("Reset app icon to Obsidian")
+                            } else if (iconSpec != null) {
+                                com.euthopiar.data.icons.AppIconManager.applyAppIcon(iconCtx, iconSpec.id)
+                                onEquippedFeedback("Applied $displayTitle app icon")
+                            }
+                            animateDismiss()
+                        },
+                        onSecondaryClick = animateDismiss,
+                    )
+                } else if (profiles.size == 1) {
                     val soleProfile = profiles.first()
                     val alreadyEquipped = when (cosmetic.slot) {
                         CosmeticSlot.AVATAR_PRESET -> soleProfile.avatarId == cleanKey
                         CosmeticSlot.PIXEL_BANNER -> soleProfile.equippedCosmetics[slotWire] == cleanKey
+                        CosmeticSlot.APP_ICON -> false
                     }
                     CosmeticActionButtons(
                         primaryLabel = if (alreadyEquipped) "Remove from ${soleProfile.name}" else "Equip on ${soleProfile.name}",
@@ -963,6 +1088,7 @@ private fun CosmeticHeroStage(
     bannerKey: String?,
     avatarKey: String,
     avatarArtUrl: String?,
+    appIconKey: String? = null,
     profileName: String,
     itemTitle: String,
     reduceMotion: Boolean,
@@ -1190,6 +1316,49 @@ private fun CosmeticHeroStage(
                     }
                 }
             }
+
+            CosmeticSlot.APP_ICON -> {
+                val iconSpec = com.euthopiar.data.icons.AppIconManager.findByCosmeticKey(appIconKey)
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val sqShape = RoundedCornerShape(18.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(76.dp)
+                            .clip(sqShape)
+                            .background(Color(0xFF0E1015))
+                            .border(
+                                1.5.dp,
+                                (iconSpec?.accentColor ?: GoldAccent).copy(alpha = 0.80f),
+                                sqShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.euthopiar.ui.icons.AppIconArtwork(
+                            icon = iconSpec,
+                            contentDescription = itemTitle,
+                            usePreviewTeaser = false,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = itemTitle,
+                        style = TextStyle(
+                            fontFamily = AppFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            color = EuthopiarColors.TextWhite88,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -1284,7 +1453,7 @@ private fun HouseholdProfileEquipPicker(
                 text = "One profile per item",
                 style = AppGlassTypography.caption.copy(
                     fontSize = 11.sp,
-                    color = EuthopiarColors.TextWhite42,
+                    color = EuthopiarColors.TextWhite54,
                 ),
             )
         }
@@ -1295,6 +1464,7 @@ private fun HouseholdProfileEquipPicker(
             val alreadyOnThis = when (slot) {
                 CosmeticSlot.AVATAR_PRESET -> prof.avatarId == cleanKey
                 CosmeticSlot.PIXEL_BANNER -> prof.equippedCosmetics[slotWire] == cleanKey
+                CosmeticSlot.APP_ICON -> false
             }
             val currentOwner = ProfileRepository.findProfileWearingCosmetic(
                 slot = slotWire,

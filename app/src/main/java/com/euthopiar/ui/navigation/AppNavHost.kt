@@ -1463,7 +1463,8 @@ fun AppNavHost(
                 com.euthopiar.ui.settings.pages.AppearanceSettingsPage(
                     onBack = { navController.popBackStack() },
                     onOpenCatalogRegions = { navController.navigateSafely("settings/appearance/catalog_regions") },
-                    onOpenTypography = { navController.navigateSafely("settings/appearance/typography") }
+                    onOpenTypography = { navController.navigateSafely("settings/appearance/typography") },
+                    onOpenGiftBox = { navController.navigateSafely("settings/gifts") }
                 )
             }
 
@@ -1703,6 +1704,19 @@ fun AppNavHost(
 
             var showNavbarProfileSwitcher by remember { mutableStateOf(false) }
             var showNavbarProfileManagement by remember { mutableStateOf(false) }
+            val feedbackUnreadCount by com.euthopiar.data.telemetry.FeedbackInboxManager.unreadCount.collectAsState()
+            val pendingReplyAlert by com.euthopiar.data.telemetry.FeedbackInboxManager.pendingReplyAlert.collectAsState()
+
+            LaunchedEffect(pendingReplyAlert) {
+                val msg = pendingReplyAlert ?: return@LaunchedEffect
+                com.euthopiar.data.telemetry.FeedbackInboxManager.consumePendingReplyAlert()
+                snackbarController.show(
+                    message = msg,
+                    actionLabel = "View"
+                ) {
+                    navController.navigateSafely("settings/help_feedback")
+                }
+            }
 
             if (windowDimensions.useSideNavigationRail && !currentRoute.startsWith("player")) {
                 FrostedNavigationRail(
@@ -1712,6 +1726,7 @@ fun AppNavHost(
                     isVisible = navbarVisible.value && !isAnyFullscreenVisible,
                     profileAvatarId = activeProfile.avatarId,
                     profileName = activeProfile.name,
+                    showProfileUnreadDot = feedbackUnreadCount > 0,
                     onTabSelected = onSelectNavTab,
                     onTabReselected = onReselectNavTab,
                     onProfileLongPress = { showNavbarProfileSwitcher = true },
@@ -1731,6 +1746,7 @@ fun AppNavHost(
                     isVisible = navbarVisible.value && !isAnyFullscreenVisible,
                     profileAvatarId = activeProfile.avatarId,
                     profileName = activeProfile.name,
+                    showProfileUnreadDot = feedbackUnreadCount > 0,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .then(ignitionNavModifier)

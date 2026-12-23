@@ -9,10 +9,9 @@ enum class SupportProviderId(
     val wireKey: String,
     val shortTag: String,
 ) {
-    BMAC("bmac", "BMAC"),
+    PATREON("patreon", "PATREON"),
     KOFI("kofi", "KO-FI"),
     GITHUB_SPONSORS("github", "GH SPONSORS"),
-    RAZORPAY("razorpay", "UPI"),
 }
 
 @Serializable
@@ -66,7 +65,8 @@ data class SupporterMembershipSpec(
  * Shared across Mobile, Android TV, and future Desktop editions.
  */
 object SupporterConfig {
-    const val BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/TheARCreactorGUY"
+    const val PATREON_URL = "https://www.patreon.com/Euthopiar"
+    const val BUY_ME_A_COFFEE_URL = ""
     const val KOFI_URL = "https://ko-fi.com/thearcreactorguy"
     const val KOFI_SHORT_URL = "https://ko-fi.com/X6W22CJH5X"
     const val GITHUB_SPONSORS_URL = "https://github.com/sponsors/TheARCreactorGUY"
@@ -105,21 +105,21 @@ object SupporterConfig {
             qrPath = "screenshots/kofi-qr.png",
         ),
         SupportProviderSpec(
-            id = "bmac",
-            name = "Buy Me a Coffee",
-            shortName = "BMAC",
-            url = BUY_ME_A_COFFEE_URL,
+            id = "patreon",
+            name = "Patreon",
+            shortName = "Patreon",
+            url = PATREON_URL,
             region = "global",
-            feeNote = "Cards and Link",
+            feeNote = "Cards & PayPal",
             zeroFee = false,
             enabled = true,
             supportsMembership = true,
-            supportsOneTime = true,
+            supportsOneTime = false,
             supportsAutoVerify = true,
-            paymentMethods = listOf("visa", "mastercard", "amex", "discover", "link"),
-            brandStyle = "bmac",
+            paymentMethods = listOf("visa", "mastercard", "amex", "discover", "paypal"),
+            brandStyle = "patreon",
             displayOrder = 20,
-            qrPath = "screenshots/bmc-qr.png",
+            qrPath = null,
         ),
         SupportProviderSpec(
             id = "github",
@@ -136,23 +136,6 @@ object SupporterConfig {
             paymentMethods = listOf("visa", "mastercard", "amex", "discover"),
             brandStyle = "github",
             displayOrder = 30,
-            qrPath = null,
-        ),
-        SupportProviderSpec(
-            id = "razorpay",
-            name = "Razorpay",
-            shortName = "Razorpay",
-            url = RAZORPAY_SUPPORT_URL,
-            region = "in",
-            feeNote = "India",
-            zeroFee = false,
-            enabled = isRazorpayConfigured(),
-            supportsMembership = true,
-            supportsOneTime = true,
-            supportsAutoVerify = true,
-            paymentMethods = listOf("upi", "visa", "mastercard", "rupay"),
-            brandStyle = "razorpay",
-            displayOrder = 40,
             qrPath = null,
         ),
     )
@@ -206,22 +189,17 @@ object SupporterConfig {
         ),
     )
 
-    fun isRazorpayConfigured(): Boolean = RAZORPAY_SUPPORT_URL.isNotBlank()
+    fun isRazorpayConfigured(): Boolean = false
 
-    fun buildBmacUrl(): String = BUY_ME_A_COFFEE_URL
+    fun buildPatreonUrl(): String = PATREON_URL
+
+    fun buildBmacUrl(): String = ""
 
     fun buildKofiUrl(): String = KOFI_URL
 
     fun buildGithubSponsorsUrl(): String = GITHUB_SPONSORS_URL
 
-    fun buildRazorpayUrl(email: String? = null): String {
-        val base = RAZORPAY_SUPPORT_URL.trim()
-        if (base.isEmpty()) return ""
-        val cleanEmail = email?.trim().orEmpty()
-        if (cleanEmail.isEmpty()) return base
-        val sep = if ('?' in base) '&' else '?'
-        return "${base}${sep}email=${URLEncoder.encode(cleanEmail, "UTF-8")}"
-    }
+    fun buildRazorpayUrl(email: String? = null): String = ""
 
     fun activeDefaultProviders(): List<SupportProviderSpec> =
         DEFAULT_PROVIDERS
@@ -295,11 +273,11 @@ object SupporterConfig {
     }
 
     fun formatProviderShortTag(provider: String?): String? = when (provider?.trim()?.lowercase(Locale.US)) {
-        "bmac", "buymeacoffee" -> SupportProviderId.BMAC.shortTag
+        "bmac", "buymeacoffee" -> "BMAC"
         "kofi", "ko-fi" -> SupportProviderId.KOFI.shortTag
         "github", "github_sponsors", "github-sponsors" -> SupportProviderId.GITHUB_SPONSORS.shortTag
-        "razorpay", "upi" -> SupportProviderId.RAZORPAY.shortTag
-        "patreon" -> "PATREON"
+        "razorpay", "upi" -> "UPI"
+        "patreon" -> SupportProviderId.PATREON.shortTag
         else -> null
     }
 

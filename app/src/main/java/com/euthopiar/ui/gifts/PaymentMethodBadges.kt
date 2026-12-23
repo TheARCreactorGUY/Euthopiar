@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Coffee
-import androidx.compose.material.icons.outlined.CurrencyRupee
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.Icon
@@ -99,22 +97,27 @@ fun ProviderBrandIcon(
                 drawPath(heart, color = Color(0xFFF57394))
             }
         }
-        "bmac" -> Icon(
-            imageVector = Icons.Outlined.Coffee,
-            contentDescription = null,
-            tint = tint,
-            modifier = modifier.size(size),
-        )
+        "patreon" -> {
+            Canvas(modifier = modifier.size(size)) {
+                val w = this.size.width
+                val h = this.size.height
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.14f, h * 0.14f),
+                    size = Size(w * 0.18f, h * 0.72f),
+                    cornerRadius = CornerRadius(w * 0.04f, w * 0.04f),
+                )
+                drawCircle(
+                    color = tint,
+                    radius = w * 0.25f,
+                    center = Offset(w * 0.63f, h * 0.40f),
+                )
+            }
+        }
         "github" -> Icon(
             imageVector = Icons.Outlined.Favorite,
             contentDescription = null,
             tint = Color(0xFFEA4AAA),
-            modifier = modifier.size(size),
-        )
-        "razorpay" -> Icon(
-            imageVector = Icons.Outlined.CurrencyRupee,
-            contentDescription = null,
-            tint = tint,
             modifier = modifier.size(size),
         )
         else -> Icon(
@@ -145,9 +148,9 @@ fun PaymentMethodTagRow(
             chipInk = Color(0xFF141720)
             chipBorder = Color.Transparent
         }
-        "bmac" -> {
-            chipBg = Color(0xFF11141C).copy(alpha = 0.90f)
-            chipInk = Color(0xFFEEF0F5)
+        "patreon" -> {
+            chipBg = Color.White.copy(alpha = 0.96f)
+            chipInk = Color(0xFF141720)
             chipBorder = Color.Transparent
         }
         else -> {

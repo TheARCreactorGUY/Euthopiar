@@ -58,7 +58,10 @@ enum class CosmeticSlot(val wireName: String) {
     AVATAR_PRESET("avatar_preset"),
 
     @SerialName("pixel_banner")
-    PIXEL_BANNER("pixel_banner");
+    PIXEL_BANNER("pixel_banner"),
+
+    @SerialName("app_icon")
+    APP_ICON("app_icon");
 
     companion object {
         fun fromWire(value: String?): CosmeticSlot? =
@@ -431,6 +434,8 @@ data class EntitlementSnapshot(
     fun unlockedAvatars(): List<UnlockedCosmeticItem> = unlockedCosmetics(CosmeticSlot.AVATAR_PRESET)
 
     fun unlockedPixelBanners(): List<UnlockedCosmeticItem> = unlockedCosmetics(CosmeticSlot.PIXEL_BANNER)
+
+    fun unlockedAppIcons(): List<UnlockedCosmeticItem> = unlockedCosmetics(CosmeticSlot.APP_ICON)
 
     fun hasCosmetic(slot: CosmeticSlot, key: String): Boolean =
         unlockedCosmetics(slot).any { it.key == key }

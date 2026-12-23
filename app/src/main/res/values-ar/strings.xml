@@ -777,7 +777,9 @@
     <string name="support_provider_razorpay_subtitle">الهند · UPI وGPay وPhonePe وPaytm والبطاقات</string>
     <string name="support_provider_razorpay_soon">قريباً — UPI والبطاقات الهندية</string>
     <string name="support_copy_email_hint">البريد المسجّل: %1$s</string>
-    <string name="support_claim_id_hint">معرّف الدعم أو معاملة Ko-fi أو Razorpay (pay_...)</string>
+    <string name="support_provider_patreon_title">Patreon</string>
+    <string name="support_provider_patreon_subtitle">عالمي · بطاقات، PayPal والعضويات</string>
+    <string name="support_claim_id_hint">معرّف معاملة Ko-fi أو Patreon أو GitHub</string>
 
     <!-- Home Screen Catalog & Widget Localization (Issue #52) -->
     <string name="action_see_all">عرض الكل</string>

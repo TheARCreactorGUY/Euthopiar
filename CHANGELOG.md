@@ -1,3 +1,46 @@
+## Euthopiar Mobile v1.9.8
+
+![Euthopiar v1.9.8 Release Banner](https://github.com/TheARCreactorGUY/Euthopiar/releases/download/v1.9.8/euthopiar_v198_release_banner.png)
+
+A major stability, playback intelligence, visual craft, and supporter Vault update for Android 8.0+ (API 26–35).
+
+### Smarter Playback & Audio Selection
+- **Audio & quality auto-matching:** Set your preferred audio language (including Hindi, Tamil, Telugu, Malayalam, Kannada, Bengali, Marathi, Punjabi, Gujarati, Urdu, Thai, Vietnamese, Spanish/LAT, English, and more) and quality to automatically pick the best matching stream and audio track.
+- **Redesigned single-row Sources filter bar:** Replaced the three stacked pill rows with a pinned, compact single-row bar (`All`, `Audio`, `Quality`, `Sort`) with cross-filtered counts, auto-hiding empty dimensions, and smooth origin-aware popovers — reclaiming `176dp` of vertical list space in landscape.
+- **Accurate cloud-stream detection:** Removed blanket upfront cloud locking so seekable direct streams (e.g. StreamHub Direct, R2, Pixeldrain when range-capable) play normally, while non-seekable cloud/download streams are excluded from auto-play/failover and require explicit confirmation. Live `HEAD`/`Range: bytes=0-1` probing verifies seekability automatically.
+- **Playback memory hardening:** Heap-clamped ExoPlayer `DefaultLoadControl` buffers (`32 MB` max on `256 MB` heaps), capped HLS audio probes (`64 KB`), subtitle loading (`4 MB`), and latency probes (`24` max with immediate header-only cancellation).
+- **Stream badges support (Xperience / FR-Badges / Fusion):** Paste any badge pack `.json` URL or GitHub repo link (such as `FR-Badges`) in **Settings → Appearance → Stream badges** or **Plugins & Addons → Install addon**. Badges are compiled & matched once off the main thread when changed or when streams load (zero regex lag during scrolling), replacing duplicate pills in Player Sources and Download Sources while keeping essential Euthopiar tags (`Cloud`/`Direct`, `Cached`, `seeds`, `size`, `ms`, `Now playing`, addon names).
+
+### 8 Liquid-Glass App Icons (Open-Core Vault)
+- Switch your launcher icon right inside **Settings → Appearance → App icon** using native Android adaptive icons reusing the exact original Play+E artwork:
+  - **3 Free icons:** `Obsidian` (default), `Arctic Slate`, `Midnight Sapphire`
+  - **5 Supporter Vault editions:** `Glacier Cyan`, `Emerald Mint`, `Amethyst Glow`, `Imperial Gold`, and **`Rose Crimson`**
+- **Open-core Vault protection:** Only the 3 free icon previews ship in APK assets and the public repository. The 5 premium `512×512` masters live in private Supabase Storage (`supporter-vault`), with watermarked teasers in `supporter-previews` and official-only adaptive icon overlays excluded from public forks.
+
+### Optical Glass UI, Motion & Controls
+- **Unified dialogs & slide-up sheets:** Rolled out cohesive radial spotlight scrims, glass rims, IME/inset handling, swipe-to-dismiss thresholds, and video-aware player sheets across the app.
+- **Redesigned App Ignition & controls:** Smoother launch sequence (with Reduce Motion home-screen leak fix), redesigned `EuthopiarSwitch`, `EuthopiarSegmentedControl`, and shared `EuthopiarBackButton` glass token while keeping the familiar Settings hub layout.
+- **Gemini AI Studio updates:** Updated live model catalog and key management sheet polish.
+
+### Stability & Crash Fixes
+- **DataStore `ENOENT` startup crash:** Upgraded `androidx.datastore:datastore-preferences` from `1.1.1` → `1.1.7` (fixes upstream `OkioStorage` startup race & missing ProGuard rules), added `ReplaceFileCorruptionHandler` to all 3 DataStores, and wrapped all remaining uncaught `IOException` reads.
+- **Plugin & catalog OOM fixes:** Eliminated massive `PluginScraper` serialization allocations and oversized string buffering (`137 MB` / `94 MB` / `67 MB` OOM crashes).
+- **Android 10 (`NoSuchMethodError`):** Replaced `File.toPath()` in `AppCacheManager.getDirSizeFast`.
+- **Duplicate `LazyColumn` keys:** Resolved crashes for duplicate catalog/TMDB items (`83121_tmdb`, `65733_tmdb`, `tt2824920_Nuvio Catalog`).
+- **Preferences `ClassCastException`:** Hardened `last_cache_reclaimed_bytes` and numeric preference getters (`getLongSafe` / `getFloatSafe`).
+- **Compose `ToolbarRequester` crash:** Guarded uninitialized toolbar focus/action requester crashes.
+
+### Trakt Sync, Support Hub v2 & Efficiency
+- **Trakt watchlist sync fixes:** Fixed pagination, expired-auth short-circuiting, single-use token refresh guards, and overlapping sync serialization.
+- **Support Hub v2 (`My Reports & Tickets`):** In-app bug reports, feature requests, and help tickets now support two-way creator replies with unread dot notifications — including anonymous devices via secure install tokens.
+- **Lower API overhead:** Deduplicated TMDB calls on Media Details and added quota-safe handling across Home/Details.
+
+### Verification & Notes
+- `745/745` unit & compatibility tests passing (`291` `:core` + `454` `:app`, including `StreamBadgeEngineTest`, Android 10, and multi-API `26–35` smoke checks) plus static API > 26 audit.
+- R8-minified & resource-shrunk release APK signed with the consistent Euthopiar release key for seamless in-place updates.
+- Supporter/Member tiers automatically receive app icon unlocks (Supporter: `1` random icon · Supporter Plus: pick `2` icons · Legend, Member & Member Plus: all `5` icons).
+---
+
 ## What's New in Euthopiar v1.9.7
 
 ### Full Home Screen Localization & Arabic RTL Polish (Fixes #52)

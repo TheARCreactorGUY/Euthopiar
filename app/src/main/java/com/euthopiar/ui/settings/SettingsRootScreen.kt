@@ -103,6 +103,7 @@ fun SettingsRootScreen(
     val tvSavedDevice by tvManager.savedTv.collectAsState()
     val giftManager = remember(context) { com.euthopiar.data.gifts.GiftManager.getInstance(context) }
     val unopenedGiftsCount by giftManager.unopenedGiftsCount.collectAsState()
+    val unreadSupportReplies by com.euthopiar.data.telemetry.FeedbackInboxManager.unreadCount.collectAsState()
 
     val isAmoled = LocalAmoledMode.current
     val reduceMotion = LocalReduceMotion.current
@@ -679,9 +680,14 @@ fun SettingsRootScreen(
                             revealedKeys = revealedKeys
                         )
                     ) {
+                        val helpSubtitle = when {
+                            unreadSupportReplies == 1 -> "${stringResource(SettingsPage.HelpFeedback.subtitleRes)} · 1 unread reply"
+                            unreadSupportReplies > 1 -> "${stringResource(SettingsPage.HelpFeedback.subtitleRes)} · $unreadSupportReplies unread replies"
+                            else -> stringResource(SettingsPage.HelpFeedback.subtitleRes)
+                        }
                         SettingsHairlineRow(
                             title = stringResource(SettingsPage.HelpFeedback.titleRes),
-                            subtitle = stringResource(SettingsPage.HelpFeedback.subtitleRes),
+                            subtitle = helpSubtitle,
                             icon = SettingsPage.HelpFeedback.icon,
                             onClick = { onNavigateToPage(SettingsPage.HelpFeedback.route) }
                         )

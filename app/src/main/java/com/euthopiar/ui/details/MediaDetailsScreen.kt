@@ -2381,8 +2381,8 @@ fun MediaDetailsGlassIconButton(
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
-    radius: Dp = 20.dp,
+    size: Dp = com.euthopiar.ui.components.EuthopiarBackButtonTokens.VisualSize,
+    radius: Dp = com.euthopiar.ui.components.EuthopiarBackButtonTokens.CornerRadius,
     iconSize: Dp = 20.dp,
     hazeState: HazeState? = null,
     isOverArtwork: Boolean = false,
@@ -2403,13 +2403,15 @@ fun MediaDetailsGlassIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White.copy(alpha = 0.96f),
+            tint = com.euthopiar.ui.components.EuthopiarBackButtonTokens.IconTint,
             modifier = Modifier
                 .size(iconSize)
                 .liquidButtonIconMotion(
                     pressProgress = pressProgress,
-                    nudgeX = if (icon == Icons.AutoMirrored.Filled.ArrowBack) (-2).dp else 0.dp,
-                    scaleBoost = 0.16f,
+                    nudgeX = if (icon == Icons.AutoMirrored.Filled.ArrowBack) {
+                        com.euthopiar.ui.components.EuthopiarBackButtonTokens.IconPressNudgeX
+                    } else 0.dp,
+                    scaleBoost = com.euthopiar.ui.components.EuthopiarBackButtonTokens.IconPressScaleBoost,
                     reduceMotion = reduceMotion
                 )
         )

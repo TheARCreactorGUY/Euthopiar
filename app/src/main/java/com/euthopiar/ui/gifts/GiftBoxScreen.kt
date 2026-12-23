@@ -316,6 +316,11 @@ fun GiftBoxScreen(
             CosmeticSanitizer.sanitizeCosmeticKey(it.key) ?: it.key.trim().lowercase()
         }
     }
+    val unlockedAppIcons = remember(entitlements) {
+        entitlements.unlockedAppIcons().distinctBy {
+            CosmeticSanitizer.sanitizeCosmeticKey(it.key) ?: it.key.trim().lowercase()
+        }
+    }
     val isSupporterOrCollector = entitlements.hasAnyCosmetics || activeGrants.isNotEmpty()
 
     val supportersTotal = (supportersWall?.membersCount ?: 0) + (supportersWall?.donatorsCount ?: 0)
@@ -465,6 +470,7 @@ fun GiftBoxScreen(
                     ?.takeIf { entitlements.hasCosmetic(CosmeticSlot.PIXEL_BANNER, it) },
                 unlockedBanners = unlockedBanners,
                 unlockedAvatarsCount = unlockedAvatars.size,
+                unlockedAppIconsCount = unlockedAppIcons.size,
                 entitlements = entitlements,
                 userEmail = currentSession?.email,
                 isSignedIn = currentSession != null,
@@ -496,10 +502,11 @@ fun GiftBoxScreen(
             )
 
             // A2. Interactive Unlocked Wardrobe
-            if (unlockedBanners.isNotEmpty() || unlockedAvatars.isNotEmpty()) {
+            if (unlockedBanners.isNotEmpty() || unlockedAvatars.isNotEmpty() || unlockedAppIcons.isNotEmpty()) {
                 GiftBoxUnlockedWardrobeSection(
                     unlockedBanners = unlockedBanners,
                     unlockedAvatars = unlockedAvatars,
+                    unlockedAppIcons = unlockedAppIcons,
                     profiles = profiles,
                     activeProfile = activeProfile,
                     onQuickEquip = { quickEquipCosmetic = it },
@@ -520,6 +527,7 @@ fun GiftBoxScreen(
                     activeGrants = activeGrants,
                     unlockedBannersCount = unlockedBanners.size,
                     unlockedAvatarsCount = unlockedAvatars.size,
+                    unlockedAppIconsCount = unlockedAppIcons.size,
                     ambientHazeState = ambientHazeState,
                     onEquipGrant = { equipDialogGrant = it },
                 )
@@ -791,6 +799,7 @@ fun GiftBoxScreen(
 private fun GiftBoxUnlockedWardrobeSection(
     unlockedBanners: List<UnlockedCosmeticItem>,
     unlockedAvatars: List<UnlockedCosmeticItem>,
+    unlockedAppIcons: List<UnlockedCosmeticItem> = emptyList(),
     profiles: List<com.euthopiar.data.profile.UserProfile>,
     activeProfile: com.euthopiar.data.profile.UserProfile,
     onQuickEquip: (UnlockedCosmeticItem) -> Unit,
@@ -1107,6 +1116,129 @@ private fun GiftBoxUnlockedWardrobeSection(
             }
         }
     }
+
+    if (unlockedAppIcons.isNotEmpty()) {
+        val iconCtx = androidx.compose.ui.platform.LocalContext.current
+        val currentIconId = remember(unlockedAppIcons) {
+            com.euthopiar.data.icons.AppIconManager.getActiveIconId(iconCtx)
+        }
+        if (unlockedBanners.isNotEmpty() || unlockedAvatars.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(GoldAccent),
+                )
+                Text(
+                    text = "App icons",
+                    style = AppGlassTypography.sectionLabel,
+                )
+                Text(
+                    text = "${unlockedAppIcons.size}",
+                    style = AppGlassTypography.caption.tabularNumbers().copy(
+                        fontSize = 11.sp,
+                        color = GoldAccent.copy(alpha = 0.85f),
+                    ),
+                )
+            }
+            Text(
+                text = "Device launcher",
+                style = AppGlassTypography.caption.copy(
+                    fontSize = 11.sp,
+                    color = EuthopiarColors.TextWhite45,
+                ),
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            itemsIndexed(
+                items = unlockedAppIcons,
+                key = { idx, item -> "vault_icon_${item.key}_$idx" },
+            ) { _, item ->
+                val spec = com.euthopiar.data.icons.AppIconManager.findByCosmeticKey(item.key)
+                val isApplied = spec?.id == currentIconId
+                val sqShape = RoundedCornerShape(16.dp)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .width(68.dp)
+                        .pressable(
+                            scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                            role = Role.Button,
+                            onClick = { onQuickEquip(item) },
+                        ),
+                ) {
+                    Box(
+                        modifier = Modifier.size(60.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .clip(sqShape)
+                                .background(Color(0xFF0E1015))
+                                .border(
+                                    width = if (isApplied) 2.dp else 0.75.dp,
+                                    color = if (isApplied) Color.White else (spec?.accentColor?.copy(alpha = 0.45f) ?: EuthopiarGlassTokens.HairlineBorder),
+                                    shape = sqShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            com.euthopiar.ui.icons.AppIconArtwork(
+                                icon = spec,
+                                contentDescription = item.label,
+                                usePreviewTeaser = false,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        if (isApplied) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(Dimens.StrokeWidth, EuthopiarColors.TextDark, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = "Active",
+                                    tint = EuthopiarColors.TextDark,
+                                    modifier = Modifier.size(11.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        text = if (isApplied) "Active" else item.label.substringBefore(" "),
+                        style = AppGlassTypography.caption.copy(
+                            fontSize = 10.sp,
+                            color = if (isApplied) Color.White else EuthopiarColors.TextWhite54,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1139,7 +1271,7 @@ private fun GiftBoxQuietUpgradeCard(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "All ${formatCountNoun(PixelArtCatalog.bundledBannerKeys.size, "scene", "scenes")}, ${formatCountNoun(totalBundledAvatars, "avatar", "avatars")} & future drops from \$5.",
+                text = "All ${formatCountNoun(PixelArtCatalog.bundledBannerKeys.size, "scene", "scenes")}, ${formatCountNoun(totalBundledAvatars, "avatar", "avatars")}, ${com.euthopiar.data.icons.AppIconManager.premiumIcons.size} icons & future drops from \$5.",
                 style = AppGlassTypography.caption.tabularNumbers().copy(
                     fontSize = 11.sp,
                     color = EuthopiarColors.TextWhite54,
@@ -1180,6 +1312,7 @@ private fun GiftBoxActivePassesSection(
     activeGrants: List<GiftGrantRecord>,
     unlockedBannersCount: Int,
     unlockedAvatarsCount: Int,
+    unlockedAppIconsCount: Int,
     ambientHazeState: HazeState,
     onEquipGrant: (GiftGrantRecord) -> Unit,
 ) {
@@ -1254,6 +1387,10 @@ private fun GiftBoxActivePassesSection(
                                     append(formatCountNoun(unlockedBannersCount, "scene", "scenes"))
                                     append(", ")
                                     append(formatCountNoun(unlockedAvatarsCount, "avatar", "avatars"))
+                                    if (unlockedAppIconsCount > 0) {
+                                        append(", ")
+                                        append(formatCountNoun(unlockedAppIconsCount, "icon", "icons"))
+                                    }
                                     append(" & future drops")
                                 }
                             } else if (explicitCount == 1) {
@@ -1787,6 +1924,7 @@ private fun SupporterShowcaseHeroCard(
     equippedBannerKey: String?,
     unlockedBanners: List<UnlockedCosmeticItem>,
     unlockedAvatarsCount: Int,
+    unlockedAppIconsCount: Int,
     entitlements: EntitlementSnapshot,
     userEmail: String?,
     isSignedIn: Boolean,
@@ -1958,6 +2096,10 @@ private fun SupporterShowcaseHeroCard(
                     append(formatCountNoun(unlockedBanners.size, "scene", "scenes"))
                     append(" · ")
                     append(formatCountNoun(unlockedAvatarsCount, "avatar", "avatars"))
+                    if (unlockedAppIconsCount > 0) {
+                        append(" · ")
+                        append(formatCountNoun(unlockedAppIconsCount, "icon", "icons"))
+                    }
                     append(" unlocked")
                 },
                 style = AppGlassTypography.caption.tabularNumbers().copy(
@@ -2266,7 +2408,7 @@ private fun BmacReceiptClaimDialog(
 
                 if (!isSignedIn) {
                     Text(
-                        text = "Sign in with Google first to link your supporter receipt (Buy Me a Coffee, Ko-fi, GitHub Sponsors, or Razorpay) and keep supporter perks tied safely to your account.",
+                        text = "Sign in with Google first to link your supporter receipt (Ko-fi, Patreon, or GitHub Sponsors) and keep supporter perks tied safely to your account.",
                         style = AppGlassTypography.body.copy(
                             color = EuthopiarColors.TextWhite88,
                             fontSize = 13.sp,

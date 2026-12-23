@@ -675,7 +675,7 @@ private fun SupportersWallReelStates(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "Verified Buy Me a Coffee, Ko-fi, GitHub Sponsors, and Razorpay patrons appear here automatically with their tier and optional note. Emails stay strictly private.",
+                    text = "Verified Ko-fi, Patreon, and GitHub Sponsors supporters appear here automatically with their tier and optional note. Emails stay strictly private.",
                     style = AppGlassTypography.caption.copy(
                         fontSize = 12.sp,
                         lineHeight = 16.5.sp,
@@ -1188,79 +1188,41 @@ private fun ReelSegmentedFilter(
     allCount: Int,
     membersCount: Int,
     supportersCount: Int,
-    hazeState: HazeState?,
+    @Suppress("UNUSED_PARAMETER") hazeState: HazeState?,
     isAmoled: Boolean,
-    reduceMotion: Boolean,
+    @Suppress("UNUSED_PARAMETER") reduceMotion: Boolean,
     onSelect: (ReelFilterTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val activeIdx = active.ordinal
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(34.dp)
-            .adaptiveGlassSurface(
-                shape = ShapeFull,
-                cornerRadius = 17.dp,
-                hazeState = hazeState,
-                appleHazeMaterial = EuthopiarGlassTokens.AppleHazeMaterial.ULTRA_THIN,
-                isAmoled = isAmoled,
-            )
-            .padding(3.dp),
-    ) {
-        val segWidth = maxWidth / 3f
-        val thumbOffset by animateDpAsState(
-            targetValue = segWidth * activeIdx,
-            animationSpec = if (reduceMotion) snap() else EuthopiarMotionTokens.SpringToggleKnob,
-            label = "reelFilterThumb",
-        )
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffset)
-                .width(segWidth)
-                .fillMaxHeight()
-                .clip(ShapeFull)
-                .background(Color.White),
-        )
-        Row(modifier = Modifier.fillMaxSize()) {
-            ReelFilterTab.entries.forEach { tab ->
-                val count = when (tab) {
-                    ReelFilterTab.ALL -> allCount
-                    ReelFilterTab.MEMBERS -> membersCount
-                    ReelFilterTab.SUPPORTERS -> supportersCount
-                }
-                val isSelected = tab == active
-                val ink by animateColorAsState(
-                    targetValue = if (isSelected) EuthopiarColors.TextDark else EuthopiarColors.TextWhite72,
-                    animationSpec = if (reduceMotion) snap() else tween(170, easing = Motion.EaseOutQuint),
-                    label = "reelFilterInk_${tab.name}",
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .pressable(
-                            scaleDown = 0.96f,
-                            role = Role.Tab,
-                            onClick = { onSelect(tab) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "${tab.label} · $count",
-                        style = TextStyle(
-                            fontFamily = AppFontFamily,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            fontSize = 11.sp,
-                            color = ink,
-                        ).tabularNumbers(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+    val options = remember(allCount, membersCount, supportersCount) {
+        ReelFilterTab.entries.map { tab ->
+            val count = when (tab) {
+                ReelFilterTab.ALL -> allCount
+                ReelFilterTab.MEMBERS -> membersCount
+                ReelFilterTab.SUPPORTERS -> supportersCount
             }
+            com.euthopiar.ui.components.EuthopiarSegmentOption(
+                value = tab,
+                label = tab.label,
+                badgeCount = count
+            )
         }
     }
+    com.euthopiar.ui.components.EuthopiarSegmentedControl(
+        options = options,
+        selectedValue = active,
+        onSelect = onSelect,
+        modifier = modifier,
+        shape = com.euthopiar.ui.components.EuthopiarSegmentShape.PILL,
+        size = com.euthopiar.ui.components.EuthopiarSegmentSize.COMPACT,
+        equalWidth = false,
+        selectionRole = Role.Tab,
+        surface = if (isAmoled) {
+            com.euthopiar.ui.components.EuthopiarControlSurface.AMOLED
+        } else {
+            com.euthopiar.ui.components.EuthopiarControlSurface.AUTO
+        }
+    )
 }
 
 @Composable

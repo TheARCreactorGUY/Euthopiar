@@ -209,6 +209,7 @@ fun FloatingNavbar(
     isVisible: Boolean = true,
     profileAvatarId: String = com.euthopiar.data.profile.DEFAULT_AVATAR_ID,
     profileName: String = "",
+    showProfileUnreadDot: Boolean = false,
     onProfileLongPress: (() -> Unit)? = null,
 ) {
     val hazeState = LocalNavbarHazeState.current
@@ -482,6 +483,7 @@ fun FloatingNavbar(
                     visibilityProgress = visibilityProgress,
                     isLiquidGlass = isLiquidGlass,
                     reduceMotion = reduceMotion,
+                    showUnreadDot = showProfileUnreadDot,
                     onClick = {
                         if (isProfileSelected) {
                             onTabReselected?.invoke(NavTab.PROFILE)
@@ -570,6 +572,7 @@ private fun DetachedProfileAvatarOrb(
     visibilityProgress: Float,
     isLiquidGlass: Boolean,
     reduceMotion: Boolean,
+    showUnreadDot: Boolean = false,
     reportWalkthroughTarget: Boolean = true,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
@@ -634,83 +637,101 @@ private fun DetachedProfileAvatarOrb(
                         pressProgress = orbPressProgress
                     )
                 } else Modifier
-            )
-            .registerAsOverlayHazeSource(
-                hazeState = overlayHaze,
-                zIndex = 2f,
-                active = visibilityProgress > 0.01f
-            )
-            .clip(CircleShape)
-            .then(
-                if (!isLiquidGlass) {
-                    Modifier.frostedGlassSurface(shape = CircleShape, hazeState = hazeState)
-                } else Modifier
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (isLiquidGlass && visibilityProgress > 0.01f) {
-            LiquidGlassBackdropLayer(
-                shape = CircleShape,
-                cornerRadius = cornerRadius,
-                hazeState = hazeState,
-                lensCenterNormalized = Offset(0.5f, 0.5f),
-                pressProgress = orbPressProgress,
-                preset = LiquidGlassPreset.COMPACT_PILL,
-                modifier = Modifier.matchParentSize()
-            )
-        }
-
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .registerAsOverlayHazeSource(
+                    hazeState = overlayHaze,
+                    zIndex = 2f,
+                    active = visibilityProgress > 0.01f
+                )
+                .clip(CircleShape)
                 .then(
-                    if (isLiquidGlass) {
-                        Modifier.liquidGlassButtonEdgeOverlay(
-                            shape = CircleShape,
-                            isAmoled = isAmoled,
-                            variant = LiquidGlassVariant.DARK_CRYSTAL,
-                            pressProgress = orbPressProgress,
-                            lightState = lightState
-                        )
+                    if (!isLiquidGlass) {
+                        Modifier.frostedGlassSurface(shape = CircleShape, hazeState = hazeState)
                     } else Modifier
-                )
-                .semantics {
-                    this.role = Role.Tab
-                    this.selected = isSelected
-                    this.contentDescription = a11yLabel
-                }
-                .combinedClickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    role = Role.Tab,
-                    onClick = handleActivate,
-                    onLongClickLabel = if (onLongClick != null) "Switch profile" else null,
-                    onLongClick = if (onLongClick != null) {
-                        {
-                            try {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            } catch (_: Exception) {}
-                            onLongClick()
-                        }
-                    } else {
-                        null
-                    }
-                )
-                .tvFocusable(
-                    shape = CircleShape,
-                    focusedScale = 1.04f,
-                    onClick = handleActivate
                 ),
             contentAlignment = Alignment.Center
         ) {
-            ProfileAvatarImage(
-                avatarId = profileAvatarId,
-                size = innerAvatarSize,
-                borderColor = if (isSelected) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.18f),
-                borderWidth = if (isSelected) 2.dp else 0.75.dp,
-                contentDescription = null,
-                animate = false,
-                modifier = Modifier.clip(CircleShape)
+            if (isLiquidGlass && visibilityProgress > 0.01f) {
+                LiquidGlassBackdropLayer(
+                    shape = CircleShape,
+                    cornerRadius = cornerRadius,
+                    hazeState = hazeState,
+                    lensCenterNormalized = Offset(0.5f, 0.5f),
+                    pressProgress = orbPressProgress,
+                    preset = LiquidGlassPreset.COMPACT_PILL,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(
+                        if (isLiquidGlass) {
+                            Modifier.liquidGlassButtonEdgeOverlay(
+                                shape = CircleShape,
+                                isAmoled = isAmoled,
+                                variant = LiquidGlassVariant.DARK_CRYSTAL,
+                                pressProgress = orbPressProgress,
+                                lightState = lightState
+                            )
+                        } else Modifier
+                    )
+                    .semantics {
+                        this.role = Role.Tab
+                        this.selected = isSelected
+                        this.contentDescription = a11yLabel
+                    }
+                    .combinedClickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Tab,
+                        onClick = handleActivate,
+                        onLongClickLabel = if (onLongClick != null) "Switch profile" else null,
+                        onLongClick = if (onLongClick != null) {
+                            {
+                                try {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                } catch (_: Exception) {}
+                                onLongClick()
+                            }
+                        } else {
+                            null
+                        }
+                    )
+                    .tvFocusable(
+                        shape = CircleShape,
+                        focusedScale = 1.04f,
+                        onClick = handleActivate
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                ProfileAvatarImage(
+                    avatarId = profileAvatarId,
+                    size = innerAvatarSize,
+                    borderColor = if (isSelected) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.18f),
+                    borderWidth = if (isSelected) 2.dp else 0.75.dp,
+                    contentDescription = null,
+                    animate = false,
+                    modifier = Modifier.clip(CircleShape)
+                )
+            }
+        }
+        // Rendered as an unclipped sibling so the circular orb mask never cuts off the unread dot.
+        if (showUnreadDot) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 2.dp)
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF6EF2B7))
+                    .border(1.5.dp, Color(0xFF0A0A0D), CircleShape)
             )
         }
     }
@@ -1507,6 +1528,7 @@ fun FrostedNavigationRail(
     modifier: Modifier = Modifier,
     profileAvatarId: String = com.euthopiar.data.profile.DEFAULT_AVATAR_ID,
     profileName: String = "",
+    showProfileUnreadDot: Boolean = false,
     onProfileLongPress: (() -> Unit)? = null,
 ) {
     val hazeState = LocalNavbarHazeState.current
@@ -1715,6 +1737,7 @@ fun FrostedNavigationRail(
                         visibilityProgress = visibilityProgress,
                         isLiquidGlass = isLiquidGlass,
                         reduceMotion = reduceMotion,
+                        showUnreadDot = showProfileUnreadDot,
                         reportWalkthroughTarget = true,
                         onClick = {
                             if (isProfileSelected) {

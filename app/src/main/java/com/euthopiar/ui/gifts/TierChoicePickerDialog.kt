@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -458,6 +459,13 @@ private fun TierChoicePickerSlotSection(
             isSubmitting = isSubmitting,
             onToggleOption = onToggleOption,
         )
+    } else if (slotKey.equals(CosmeticSlot.APP_ICON.wireName, ignoreCase = true)) {
+        TierChoiceAppIconGrid(
+            options = options,
+            picked = picked,
+            isSubmitting = isSubmitting,
+            onToggleOption = onToggleOption,
+        )
     } else {
         TierChoiceFallbackSlotList(
             options = options,
@@ -670,6 +678,90 @@ private fun TierChoiceBannerGrid(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TierChoiceAppIconGrid(
+    options: List<PickableCosmeticOption>,
+    picked: List<String>,
+    isSubmitting: Boolean,
+    onToggleOption: (String) -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        options.forEach { opt ->
+            val isPicked = opt.cosmeticKey in picked
+            val iconSpec = com.euthopiar.data.icons.AppIconManager.findByCosmeticKey(opt.cosmeticKey)
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.width(68.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(shape)
+                        .background(EuthopiarColors.SurfaceSubtle)
+                        .border(
+                            width = if (isPicked) 2.dp else EuthopiarGlassTokens.HairlineWidth,
+                            color = when {
+                                opt.alreadyOwned -> EuthopiarColors.HairlineDividerSubtle
+                                isPicked -> GoldAccent
+                                else -> iconSpec?.accentColor?.copy(alpha = 0.45f) ?: EuthopiarGlassTokens.HairlineBorder
+                            },
+                            shape = shape,
+                        )
+                        .pressable(
+                            enabled = !opt.alreadyOwned && !isSubmitting,
+                            scaleDown = EuthopiarMotionTokens.PressScaleCompact,
+                            role = Role.Checkbox,
+                            onClick = { onToggleOption(opt.cosmeticKey) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    com.euthopiar.ui.icons.AppIconArtwork(
+                        icon = iconSpec,
+                        contentDescription = opt.label,
+                        usePreviewTeaser = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (isPicked) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(4.dp)
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(GoldAccent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = "Selected",
+                                tint = EuthopiarColors.TextDark,
+                                modifier = Modifier.size(11.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (opt.alreadyOwned) "Owned" else opt.label.substringBefore(" "),
+                    style = AppGlassTypography.caption.copy(
+                        fontSize = 10.sp,
+                        color = if (opt.alreadyOwned) EuthopiarColors.TextWhite42 else EuthopiarColors.TextWhite72,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun TierChoiceFallbackSlotList(
     options: List<PickableCosmeticOption>,
@@ -793,6 +885,7 @@ private fun toggleSelection(
 private fun formatSlotTitle(slotKey: String): String = when (slotKey.trim().lowercase()) {
     CosmeticSlot.AVATAR_PRESET.wireName -> "Avatars"
     CosmeticSlot.PIXEL_BANNER.wireName -> "Pixel Art Scenes"
+    CosmeticSlot.APP_ICON.wireName -> "App Icons"
     else -> slotKey.replace('_', ' ').split(' ').joinToString(" ") { w ->
         w.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
     }

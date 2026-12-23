@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -58,6 +61,7 @@ import com.euthopiar.data.preferences.GlassStyle
 import com.euthopiar.data.profile.ProfileRepository
 import com.euthopiar.data.profile.UserProfile
 import com.euthopiar.ui.components.IsolateSeparateWindowOverlayLocals
+import com.euthopiar.ui.components.LocalOverlayDepth
 import com.euthopiar.ui.components.RegisterInWindowGlassOverlay
 import com.euthopiar.ui.components.rememberWindowSafeGlassOverlayHost
 import com.euthopiar.ui.components.tvFocusable
@@ -66,18 +70,18 @@ import com.euthopiar.ui.theme.AppGlassTypography
 import com.euthopiar.ui.theme.ApplyWindowBlurEffect
 import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
+import com.euthopiar.ui.theme.EuthopiarDialogTokens
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
-import com.euthopiar.ui.theme.EuthopiarLiquidGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
 import com.euthopiar.ui.theme.GoldAccent
 import com.euthopiar.ui.theme.LocalGlassStyle
 import com.euthopiar.ui.theme.LocalReduceMotion
-import com.euthopiar.ui.theme.Motion
 import com.euthopiar.ui.theme.ShapeDialog
 import com.euthopiar.ui.theme.ShapeFull
 import com.euthopiar.ui.theme.ShapeL
 import com.euthopiar.ui.theme.adaptiveGlassPressable
 import com.euthopiar.ui.theme.adaptiveHorizontalSafePadding
+import com.euthopiar.ui.theme.dialogContentMorph
 import com.euthopiar.ui.theme.euthopiarGlassCard
 import com.euthopiar.ui.theme.glassElevationShadow
 import com.euthopiar.ui.theme.pressable
@@ -100,7 +104,10 @@ fun QuickProfileSwitcherDialog(
 
     var pendingUnlockProfile by remember { mutableStateOf<UserProfile?>(null) }
     val reduceMotion = LocalReduceMotion.current
-    val isLiquidGlass = LocalGlassStyle.current == GlassStyle.LIQUID
+    val glassStyle = LocalGlassStyle.current
+    val isLiquidGlass = glassStyle == GlassStyle.LIQUID
+    val motionSpec = EuthopiarDialogTokens.motionFor(glassStyle)
+    val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
     val dialogAnim = remember { Animatable(if (reduceMotion) 1f else 0f) }
     var isClosing by remember { mutableStateOf(false) }
@@ -109,11 +116,7 @@ fun QuickProfileSwitcherDialog(
         if (!reduceMotion) {
             dialogAnim.animateTo(
                 targetValue = 1f,
-                animationSpec = if (isLiquidGlass) {
-                    EuthopiarMotionTokens.SpringLiquidDialogEnter
-                } else {
-                    EuthopiarMotionTokens.SpringDialogScale
-                }
+                animationSpec = motionSpec.enterSpring
             )
         } else {
             dialogAnim.snapTo(1f)
@@ -125,25 +128,26 @@ fun QuickProfileSwitcherDialog(
         isClosing = true
         coroutineScope.launch {
             if (!reduceMotion) {
-                dialogAnim.animateTo(0f, tween(Motion.DurationExit, easing = Motion.EaseOutQuint))
+                dialogAnim.animateTo(
+                    0f,
+                    tween(motionSpec.exitDurationMs, easing = EuthopiarDialogTokens.ExitEasing)
+                )
             }
             onFinished()
         }
     }
 
     val animVal = dialogAnim.value
-    val targetScrim = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimAlpha else EuthopiarGlassTokens.ScrimAlpha
-    val scrimTint = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimTint else Color.Black
-    val scrimAlpha = if (reduceMotion) targetScrim else (targetScrim * animVal).coerceIn(0f, targetScrim)
-    val initialScale = if (isLiquidGlass) EuthopiarMotionTokens.LiquidDialogInitialScale else EuthopiarMotionTokens.DialogInitialScale
+    val enterLiftPx = with(density) { motionSpec.enterLiftDp.toPx() }
+    val initialScale = motionSpec.initialScale
     val cardScale = if (reduceMotion) 1f else initialScale + (1f - initialScale) * animVal
-    val cardTranslationY = if (reduceMotion) 0f else (1f - animVal) * (if (isLiquidGlass) 28f else 24f)
+    val cardTranslationY = if (reduceMotion) 0f else (1f - animVal).coerceIn(0f, 1f) * enterLiftPx
 
     val renderSwitcherBody: @Composable (HazeState?) -> Unit = { activeHaze ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(scrimTint.copy(alpha = scrimAlpha))
+                .imePadding()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -151,13 +155,31 @@ fun QuickProfileSwitcherDialog(
                 ),
             contentAlignment = Alignment.Center
         ) {
+            val overlayDepth = if (activeHaze == null) 0 else LocalOverlayDepth.current
+            val spotlightRadiusPx = with(density) { maxOf(maxWidth, maxHeight).toPx() * 0.65f }
+            val spotlightBrush = remember(glassStyle, spotlightRadiusPx, overlayDepth) {
+                EuthopiarDialogTokens.spotlightScrimBrush(glassStyle, spotlightRadiusPx, overlayDepth = overlayDepth)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = if (reduceMotion) 1f else animVal.coerceIn(0f, 1f)
+                    }
+                    .background(spotlightBrush)
+            )
             val windowDims = rememberWindowDimensions()
+            val resolvedMaxHeight = EuthopiarDialogTokens.maxDialogHeight(
+                availableHeight = maxHeight,
+                isCuratedHero = false,
+                imeVisible = false
+            )
             Box(
                 modifier = Modifier
                     .adaptiveHorizontalSafePadding(baseStart = Dimens.spacing16, baseEnd = Dimens.spacing16, includeRailClearance = false)
                     .widthIn(max = if (windowDims.isWideViewport) 480.dp else Dimens.maxDialogWidth)
                     .fillMaxWidth()
-                    .heightIn(max = windowDims.dialogMaxHeight())
+                    .heightIn(max = resolvedMaxHeight)
                     .graphicsLayer {
                         alpha = animVal.coerceIn(0f, 1f)
                         scaleX = cardScale
@@ -165,7 +187,7 @@ fun QuickProfileSwitcherDialog(
                         translationY = cardTranslationY
                     }
                     .glassElevationShadow(
-                        cornerRadius = EuthopiarGlassTokens.RadiusDialog,
+                        cornerRadius = EuthopiarDialogTokens.RadiusModal,
                         elevationAlpha = if (isLiquidGlass) 0.36f else 0.22f,
                         ambientBlur = 20.dp,
                         ambientDrop = 10.dp
@@ -173,8 +195,10 @@ fun QuickProfileSwitcherDialog(
                     .euthopiarGlassCard(
                         shape = ShapeDialog,
                         hazeState = activeHaze ?: hazeState,
-                        useSpecularBrush = true
+                        useSpecularBrush = true,
+                        scrimBacked = true
                     )
+                    .dialogContentMorph(reduceMotion = reduceMotion)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -328,14 +352,14 @@ private fun QuickProfileSwitcherHeader(
                     .size(36.dp)
                     .aspectRatio(1f)
                     .clip(CircleShape)
-                    .background(EuthopiarColors.SurfaceSubtle)
+                    .background(Color(0xFF0B0D14).copy(alpha = 0.48f))
                     .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = "Close",
-                    tint = EuthopiarColors.TextWhite72,
+                    tint = EuthopiarColors.TextWhite96,
                     modifier = Modifier.size(Dimens.iconM),
                 )
             }

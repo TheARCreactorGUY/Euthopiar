@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import com.euthopiar.data.preferences.GlassStyle
 import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
+import com.euthopiar.ui.theme.EuthopiarDialogTokens
 import com.euthopiar.ui.theme.EuthopiarGlassTokens
 import com.euthopiar.ui.theme.EuthopiarLiquidGlassTokens
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
@@ -95,7 +96,7 @@ fun NoStreamingEngineDialog(
                 } else {
                     dialogProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = Motion.DurationExit, easing = Motion.EaseOutQuint)
+                        animationSpec = tween(durationMillis = Motion.DurationExit, easing = EuthopiarDialogTokens.ExitEasing)
                     )
                     onDismiss()
                 }
@@ -105,15 +106,16 @@ fun NoStreamingEngineDialog(
 
     BackHandler { dismissWithAnim() }
 
+    val glassStyle = LocalGlassStyle.current
+    val motionSpec = EuthopiarDialogTokens.motionFor(glassStyle)
     val density = LocalDensity.current
-    val targetScrim = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimAlpha else EuthopiarGlassTokens.ScrimAlpha
-    val scrimTint = if (isLiquidGlass) EuthopiarLiquidGlassTokens.DialogScrimTint else Color.Black
-    val initialScale = if (isLiquidGlass) EuthopiarMotionTokens.LiquidDialogInitialScale else EuthopiarMotionTokens.DialogInitialScale
-    val liftPx = with(density) { (if (isLiquidGlass) 28.dp else 24.dp).toPx() }
+    val overlayDepth = if (hazeState == null) 0 else com.euthopiar.ui.components.LocalOverlayDepth.current
+    val initialScale = motionSpec.initialScale
+    val liftPx = with(density) { motionSpec.enterLiftDp.toPx() }
 
     val cardShape = RoundedCornerShape(EuthopiarGlassTokens.RadiusDialog)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .zIndex(200f)
@@ -124,18 +126,18 @@ fun NoStreamingEngineDialog(
             ),
         contentAlignment = Alignment.Center
     ) {
+        val spotlightRadiusPx = with(density) { maxOf(maxWidth, maxHeight).toPx() * 0.65f }
+        val spotlightBrush = remember(glassStyle, spotlightRadiusPx, overlayDepth) {
+            EuthopiarDialogTokens.spotlightScrimBrush(glassStyle, spotlightRadiusPx, overlayDepth = overlayDepth)
+        }
         // Scrim backdrop
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawBehind {
-                    val scrimAlpha = if (reduceMotion) {
-                        targetScrim
-                    } else {
-                        (targetScrim * dialogProgress.value).coerceIn(0f, targetScrim)
-                    }
-                    drawRect(scrimTint.copy(alpha = scrimAlpha))
+                .graphicsLayer {
+                    alpha = if (reduceMotion) 1f else dialogProgress.value.coerceIn(0f, 1f)
                 }
+                .background(spotlightBrush)
         )
 
         // Modal Dialog Card
@@ -169,7 +171,8 @@ fun NoStreamingEngineDialog(
                     shape = cardShape,
                     hazeState = hazeState,
                     isAmoled = isAmoled,
-                    useSpecularBrush = true
+                    useSpecularBrush = true,
+                    scrimBacked = true
                 )
         ) {
             Column(

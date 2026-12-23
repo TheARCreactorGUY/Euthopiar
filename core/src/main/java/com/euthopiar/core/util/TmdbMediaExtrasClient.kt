@@ -272,6 +272,50 @@ object TmdbMediaExtrasClient {
         diskHit
     }
 
+    /**
+     * Populates the branding memory & 7-day disk caches from a TMDB details payload that
+     * already included `append_to_response=watch/providers`, avoiding a redundant second
+     * Cloudflare Worker call on Nuvio misses.
+     */
+    fun seedBrandingFromDetailsJson(
+        tmdbId: String,
+        isTv: Boolean,
+        payload: String,
+        region: String = defaultWatchRegion()
+    ) {
+        if (!payload.contains("\"watch/providers\"")) return
+        val cleanId = tmdbId.trim().removePrefix("tmdb:").removePrefix("tmdb/").substringBefore(':').substringBefore('/')
+        if (cleanId.isBlank() || !cleanId.all { it.isDigit() }) return
+        val kind = if (isTv) "tv" else "movie"
+        val normRegion = region.trim().uppercase(Locale.US).takeIf { it.length == 2 } ?: "US"
+        val branding = parseMediaBranding(payload, isTv = isTv, preferredRegion = normRegion) ?: return
+        val cacheKey = "$kind:$cleanId:$normRegion"
+        synchronized(brandingCacheLock) {
+            brandingCache[cacheKey] = branding
+        }
+        writeDiskBranding(cacheKey, branding)
+    }
+
+    /**
+     * Populates the season extras memory & 3-day disk caches from a TMDB `/tv/{id}/season/{n}`
+     * payload already fetched by [TmdbBridge.fetchTmdbSeasons], avoiding a duplicate Cloudflare call.
+     */
+    fun seedSeasonExtrasFromJson(
+        tmdbId: String,
+        seasonNumber: Int,
+        payload: String
+    ) {
+        if (seasonNumber <= 0) return
+        val cleanId = tmdbId.trim().removePrefix("tmdb:").removePrefix("tmdb/").substringBefore(':').substringBefore('/')
+        if (cleanId.isBlank() || !cleanId.all { it.isDigit() }) return
+        val extras = parseSeasonExtras(payload) ?: return
+        val cacheKey = "$cleanId:$seasonNumber"
+        synchronized(seasonCacheLock) {
+            seasonCache[cacheKey] = extras
+        }
+        writeDiskSeasonExtras(cacheKey, extras)
+    }
+
     private val personCacheLock = Any()
     private val personCache = object : LinkedHashMap<String, PersonProfile>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PersonProfile>?): Boolean =

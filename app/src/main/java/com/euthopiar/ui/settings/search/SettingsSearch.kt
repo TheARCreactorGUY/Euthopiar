@@ -398,7 +398,7 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         description = "Unwrap creator gifts, redeem gift codes, supporter perks & Premium Cosmetics",
         category = SettingsCategory.Ecosystem,
         page = SettingsPage.Gifts,
-        keywords = listOf("gift", "gifts", "code", "redeem", "cosmetics", "supporter", "coffee", "bmac", "kofi", "github"),
+        keywords = listOf("gift", "gifts", "code", "redeem", "cosmetics", "supporter", "patreon", "kofi", "github"),
         icon = Icons.Outlined.CardGiftcard
     ),
     SettingsSearchEntry(
@@ -407,16 +407,16 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         description = "View Members and supporters helping keep Euthopiar free and ad-free",
         category = SettingsCategory.Ecosystem,
         page = SettingsPage.Supporters,
-        keywords = listOf("members", "donators", "supporters", "wall", "bmac", "buy me a coffee", "kofi", "github"),
+        keywords = listOf("members", "donators", "supporters", "wall", "patreon", "kofi", "github"),
         icon = Icons.Outlined.Coffee
     ),
     SettingsSearchEntry(
         id = "support_euthopiar",
         title = "Support Euthopiar",
-        description = "Support via Ko-fi, Buy Me a Coffee, or GitHub Sponsors to keep Euthopiar free",
+        description = "Support via Ko-fi, Patreon, or GitHub Sponsors to keep Euthopiar free",
         category = SettingsCategory.About,
         page = SettingsPage.About,
-        keywords = listOf("donate", "coffee", "support", "sponsor", "contribution", "tip", "kofi", "github"),
+        keywords = listOf("donate", "patreon", "support", "sponsor", "contribution", "tip", "kofi", "github"),
         icon = Icons.Outlined.Coffee
     ),
     SettingsSearchEntry(

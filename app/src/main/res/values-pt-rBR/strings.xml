@@ -777,7 +777,9 @@
     <string name="support_provider_razorpay_subtitle">Índia · UPI, GPay, PhonePe, Paytm e cartões</string>
     <string name="support_provider_razorpay_soon">Em breve — UPI e cartões indianos</string>
     <string name="support_copy_email_hint">E-mail conectado: %1$s</string>
-    <string name="support_claim_id_hint">ID de apoio, tx Ko-fi ou Razorpay (pay_...)</string>
+    <string name="support_provider_patreon_title">Patreon</string>
+    <string name="support_provider_patreon_subtitle">Global · Cartões, PayPal e assinaturas</string>
+    <string name="support_claim_id_hint">ID de tx Ko-fi, Patreon ou GitHub</string>
 
     <!-- Home Screen Catalog & Widget Localization (Issue #52) -->
     <string name="action_see_all">Ver tudo</string>

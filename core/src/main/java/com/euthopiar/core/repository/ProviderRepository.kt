@@ -1319,7 +1319,8 @@ open class ProviderRepository(
                                             title = epDetail.name.ifBlank { ep.title },
                                             thumbnail = epDetail.stillUrl ?: ep.thumbnail ?: enriched.backdropUrl,
                                             description = epDetail.overview ?: ep.description ?: enriched.synopsis,
-                                            duration = epDetail.duration ?: ep.duration
+                                            duration = epDetail.duration ?: ep.duration,
+                                            rating = ep.rating ?: epDetail.rating
                                         )
                                     } else {
                                         ep
@@ -1342,7 +1343,8 @@ open class ProviderRepository(
                                                     data = "$baseData?season=$sNum&episode=$eNum",
                                                     thumbnail = epDetail.stillUrl ?: enriched.backdropUrl,
                                                     description = epDetail.overview ?: enriched.synopsis,
-                                                    duration = epDetail.duration
+                                                    duration = epDetail.duration,
+                                                    rating = epDetail.rating
                                                 )
                                             )
                                         }
@@ -1518,7 +1520,8 @@ open class ProviderRepository(
                             title = epDetail.name.ifBlank { ep.title },
                             thumbnail = epDetail.stillUrl ?: ep.thumbnail,
                             description = epDetail.overview ?: ep.description,
-                            duration = epDetail.duration ?: ep.duration
+                            duration = epDetail.duration ?: ep.duration,
+                            rating = ep.rating ?: epDetail.rating
                         )
                     } else {
                         ep
@@ -1539,7 +1542,8 @@ open class ProviderRepository(
                         data = "$numericTmdbId:$seasonNumber:$eNum",
                         thumbnail = epDetail.stillUrl ?: detail.backdropUrl,
                         description = epDetail.overview,
-                        duration = epDetail.duration
+                        duration = epDetail.duration,
+                        rating = epDetail.rating
                     )
                 }
             mapped + extra
@@ -1555,7 +1559,8 @@ open class ProviderRepository(
                         data = "$numericTmdbId:$seasonNumber:$eNum",
                         thumbnail = epDetail.stillUrl ?: detail.backdropUrl,
                         description = epDetail.overview,
-                        duration = epDetail.duration
+                        duration = epDetail.duration,
+                        rating = epDetail.rating
                     )
                 }
             detail.episodes + generated
@@ -1793,7 +1798,10 @@ open class ProviderRepository(
                                 sourceType = stream.sourceType,
                                 tags = stream.tags,
                                 language = stream.audioLanguages.firstOrNull(),
-                                isOfficialProvider = stream.isOfficialProvider
+                                isOfficialProvider = stream.isOfficialProvider,
+                                isSequential = stream.isSequential,
+                                audioLanguages = stream.audioLanguages,
+                                isMultiAudio = stream.isMultiAudio
                             )
                             send(StreamEmission.SourceFound(src))
                             for (sub in subTracks) {
@@ -1969,7 +1977,8 @@ open class ProviderRepository(
                                 data = "$safeTmdbId:$sNum:$eNum",
                                 thumbnail = epDetail.stillUrl,
                                 description = epDetail.overview,
-                                duration = epDetail.duration
+                                duration = epDetail.duration,
+                                rating = epDetail.rating
                             )
                         )
                     }
