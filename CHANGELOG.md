@@ -1,3 +1,17 @@
+## Euthopiar Mobile v1.9.9
+
+Quick hotfix addressing a touch-freeze regression introduced in `v1.9.8`.
+
+### Fixes
+- **Media Details freeze when changing seasons:** Fixed `SeasonSheet` not calling `onDismiss()` after selecting a season inside `EuthopiarSlideUpSheet`, which left an invisible full-screen scrim mounted over Media Details intercepting all taps and scrolls.
+- **Profile Studio → Gift Box return freeze:** Fixed the same missing `onDismiss()` inside `ProfileStudioSheet`'s `onExploreGiftBox` action so returning from Gift Box never leaves an invisible overlay blocking touches.
+- **Developer safeguard:** Documented `EuthopiarSlideUpSheetScope.dismiss` contract to prevent future omitted `onDismiss()` callbacks.
+
+### Verification
+- `:app:assembleDebug` and R8-minified signed release build verified cleanly with zero changes to app icon Vault gating or protected bridges.
+- Drop-in upgrade from `v1.9.8` (versionCode `26` → `27`) using the same release signing key.
+---
+
 ## Euthopiar Mobile v1.9.8
 
 ![Euthopiar v1.9.8 Release Banner](https://github.com/TheARCreactorGUY/Euthopiar/releases/download/v1.9.8/euthopiar_v198_release_banner.png)

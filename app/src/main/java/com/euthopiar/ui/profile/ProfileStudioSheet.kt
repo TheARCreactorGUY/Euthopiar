@@ -401,6 +401,7 @@ fun ProfileStudioSheet(
                             com.euthopiar.data.gifts.GiftManager
                                 .getInstance(context)
                                 .requestOpenGiftBox(null)
+                            onDismiss()
                         }
                     },
                 )

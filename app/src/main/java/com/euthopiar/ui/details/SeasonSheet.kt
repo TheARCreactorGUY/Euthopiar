@@ -177,7 +177,10 @@ fun SeasonSheet(
                         onSelect = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                             locallySelectedSeason = seasonNum
-                            sheetScope.dismiss { onSelectSeason(seasonNum) }
+                            sheetScope.dismiss {
+                                onSelectSeason(seasonNum)
+                                onDismiss()
+                            }
                         }
                     )
 

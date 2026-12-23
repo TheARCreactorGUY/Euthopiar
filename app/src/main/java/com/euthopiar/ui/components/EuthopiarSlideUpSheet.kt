@@ -75,6 +75,11 @@ import kotlinx.coroutines.launch
 /**
  * Scope exposed inside [EuthopiarSlideUpSheet] so child buttons/actions can trigger the exact
  * same velocity-safe slide-out animation as scrim taps, drag-to-dismiss, and Back presses.
+ *
+ * Important: [dismiss] runs only the provided `afterDismiss` lambda — callers that perform a
+ * side effect (e.g., selecting a season or navigating) must also invoke `onDismiss()` (or clear
+ * the host's visibility state) inside `afterDismiss`, otherwise an invisible full-screen scrim
+ * stays mounted and intercepts touches.
  */
 class EuthopiarSlideUpSheetScope(
     val dismiss: (afterDismiss: () -> Unit) -> Unit
