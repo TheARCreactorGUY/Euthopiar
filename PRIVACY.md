@@ -14,12 +14,12 @@
 ---
 
 ## 2. Third-Party Integrations & Authentication
-Euthopiar allows users to optionally connect third-party tracking services to synchronize their media watchlists and scrobbles:
+Euthopiar allows users to optionally connect third-party tracking services to synchronize their media watchlists and watch history:
 
 ### A. Trakt.tv Integration
 * **Authentication:** When you connect your Trakt.tv account, Euthopiar authenticates via OAuth 2.0 with PKCE (Proof Key for Code Exchange).
 * **Credentials Security:** Your Trakt OAuth tokens are stored locally on your device in secure app preferences. We never have access to your Trakt account password or credentials.
-* **Data Transmission:** Playback scrobbles and watchlist sync requests are made directly from your device to Trakt's official API endpoints (`https://api.trakt.tv`).
+* **Data Transmission:** Watch history and watchlist tracking sync requests are made directly from your device to Trakt's official API endpoints (`https://api.trakt.tv`).
 * **Disclaimer:** *Euthopiar uses Trakt but is not endorsed or certified by Trakt.*
 
 ### B. Simkl Integration

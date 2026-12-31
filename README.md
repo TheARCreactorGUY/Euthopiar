@@ -31,8 +31,9 @@
 
 [![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-v1.9.11-E50914?style=for-the-badge&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 [![All Releases](https://img.shields.io/badge/📦%20%20ALL%20RELEASES-Browse-24292F?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases)
-[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
-[![Support](https://img.shields.io/badge/Support-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=FF424D&labelColor=141414)](https://www.patreon.com/Euthopiar)
+[![Store](https://img.shields.io/badge/Store-Cosmetics%20%26%20Passes-46D2FF?style=for-the-badge&labelColor=141414)](https://buy.polar.sh/polar_cl_JOdpaDHlwudsePyyJhGtPB9PD4KhaJUTNP8uc2E3hqH)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsors-GitHub-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
+[![Patreon](https://img.shields.io/badge/Memberships-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=FF424D&labelColor=141414)](https://www.patreon.com/Euthopiar)
 
 </div>
 
@@ -45,7 +46,7 @@
   <a href="#-build-from-source">Build</a> ·
   <a href="#-roadmap">Roadmap</a> ·
   <a href="#-faq">FAQ</a> ·
-  <a href="#-support-the-project">Sponsor</a>
+  <a href="#-cosmetics--passes">Store</a>
 </p>
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:E50914,100:141414&height=3&section=header" width="100%" alt="divider"/>
@@ -116,8 +117,8 @@ Organize your library into personal collections with multi-profile support, PIN 
 ### 📺 Phone ↔ Android TV Companion
 Pair with **[Euthopiar TV](https://github.com/TheARCreactorGUY/EuthopiarTV)** over local Wi-Fi for remote navigation, phone keyboard input, and synced tracking lists.
 
-### 🏆 Supporters Wall & Cosmetics
-Optional supporter cosmetics (avatars, animated profile scenes, and launcher icons) plus an honor roll recognizing community backers.
+### 🏆 Euthopiar Credits & Cosmetics
+Optional digital customization packs & passes (avatars, animated profile scenes, and custom launcher icons) — all tracking features remain 100% free.
 
 </td>
 </tr>
@@ -186,7 +187,7 @@ cd Euthopiar
 - [x] 🌍 Full 8-language localization (including Arabic RTL) & quick onboarding
 - [x] ☁️ Cloud, Trakt.tv & Simkl two-way tracking sync across Phone and TV
 - [x] 📺 **Android TV app** & local Wi-Fi **Phone ↔ TV Companion**
-- [x] 🏆 Supporters Wall & optional profile cosmetics
+- [x] 🏆 Euthopiar Credits & optional profile cosmetics
 - [ ] 💻 Desktop client (`Euthopiar Desktop`)
 - [ ] 💡 Your idea here — [open an issue](https://github.com/TheARCreactorGUY/Euthopiar/issues)!
 
@@ -199,7 +200,7 @@ cd Euthopiar
 
 <br/>
 
-Yes! All discovery, tracking, watchlist, sync, and companion features are 100% free and ad-free. Optional donations help cover project costs and unlock cosmetic supporter badges, avatars, scenes, and app icons.
+Yes! All discovery, tracking, watchlist, sync, and companion features are 100% free and ad-free. Optional digital cosmetics packs and passes (**Starter**, **Collector**, **Complete**, **Plus**, and **Pro**) unlock custom avatars, profile scenes, and launcher icons.
 
 </details>
 
@@ -234,35 +235,25 @@ Yes. Sign in inside Settings to sync watchlists, episode progress, custom lists,
 
 ## ⚠️ Disclaimer
 
-> Euthopiar is a **media discovery and tracking** application. It does **not** host, store, or distribute any media files. Please respect copyright laws in your jurisdiction.
+> Euthopiar is strictly a **media discovery, watchlist, and tracking** application. It does **not** host, store, stream, or distribute any media files. Please respect copyright laws in your jurisdiction.
 >
 > *Euthopiar uses Trakt and TMDB metadata services but is not endorsed or certified by Trakt or TMDB.*
 
 <br/>
 
-## ☕ Support the Project
+## 🎨 Cosmetics & Passes
 
-Euthopiar is **free and open source**, with zero ads or paywalled tracking features. If you enjoy using it, sponsoring or buying a coffee helps cover project costs and keeps both Mobile and Android TV growing!
+All **tracking, discovery, watchlist, and sync** features in Euthopiar are **free and open source**, with zero ads or paywalls. Optional digital cosmetics packs (**Starter**, **Collector**, **Complete**) and passes (**Plus**, **Pro**) unlock custom avatars, profile scenes, and launcher icons.
 
 <div align="center">
 
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
-[![Patreon](https://img.shields.io/badge/Support-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=FF424D&labelColor=141414)](https://www.patreon.com/Euthopiar)
-[![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=FF5E5B&labelColor=141414)](https://ko-fi.com/thearcreactorguy)
-
-<br/><br/>
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X6W22CJH5X)
-&nbsp;&nbsp;
-<a href="https://www.patreon.com/Euthopiar?utm_medium=social&amp;utm_source=github&amp;utm_campaign=creatorshare_creator&amp;utm_content=join_link"><img src="https://c5.patreon.com/external/logo/become_a_patron_button.png" height="36" alt="Become a Patron on Patreon"/></a>
-
-<br/><br/>
-
-<a href="https://ko-fi.com/X6W22CJH5X"><img src="screenshots/kofi-qr.png" width="180" alt="Ko-fi QR code"/></a>
+[![Euthopiar Store (Polar)](https://img.shields.io/badge/Polar-Euthopiar%20Store-46D2FF?style=for-the-badge&labelColor=141414)](https://buy.polar.sh/polar_cl_JOdpaDHlwudsePyyJhGtPB9PD4KhaJUTNP8uc2E3hqH)
+[![Patreon](https://img.shields.io/badge/Patreon-Passes-FF424D?style=for-the-badge&logo=patreon&logoColor=FF424D&labelColor=141414)](https://www.patreon.com/Euthopiar)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-0%25%20Fees-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
 
 <br/>
 
-<sub>Scan the Ko-fi QR code or pick your preferred platform above.</sub>
+<sub>One checkout link for Starter ($3 · hand-pick 4), Collector ($10 · hand-pick 9), Complete ($25+ · all forever), Plus ($5/mo · $50/yr), and Pro ($10/mo · $100/yr).</sub>
 
 </div>
 
@@ -270,7 +261,7 @@ Euthopiar is **free and open source**, with zero ads or paywalled tracking featu
 
 ## ⭐ Star the Repo
 
-Can't donate? A **star ⭐** is free and helps others discover Euthopiar!
+A **star ⭐** is free and helps others discover Euthopiar!
 
 <div align="center">
 
