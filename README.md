@@ -4,7 +4,7 @@
 
 <br/>
 
-<img src="screenshots/logo.jpg" width="136" alt="Watch Nxt logo"/>
+<img src="App%20logo/Official_Application_logo.png" width="240" alt="Watch Nxt logo"/>
 
 <br/>
 
@@ -31,7 +31,7 @@
 
 [![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-v1.9.11-FF8A00?style=for-the-badge&logoColor=221B1E&labelColor=221B1E)](https://github.com/saintcpmshop-source/Watch-Nxt/releases/latest)
 [![All Releases](https://img.shields.io/badge/📦%20%20ALL%20RELEASES-Browse-8E949C?style=for-the-badge&labelColor=221B1E)](https://github.com/saintcpmshop-source/Watch-Nxt/releases)
-[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-B76E79?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=221B1E)](https://github.com/sponsors/TheARCreactorGUY)
+[![Original Project](https://img.shields.io/badge/Original%20Project-Euthopiar-B76E79?style=for-the-badge&logo=github&logoColor=white&labelColor=221B1E)](https://github.com/TheARCreactorGUY/Euthopiar)
 
 </div>
 
@@ -52,7 +52,7 @@
 </tr>
 <tr>
 <td align="center" width="33%">❓<br/><a href="#-faq"><b>FAQ</b></a></td>
-<td align="center" width="33%">☕<br/><a href="#-support-the-project"><b>Sponsor</b></a></td>
+<td align="center" width="33%">☕<br/><a href="#-support-the-original-developer"><b>Support</b></a></td>
 <td align="center" width="33%">⭐<br/><a href="#-star-the-repo"><b>Star</b></a></td>
 </tr>
 </table>
@@ -72,7 +72,8 @@
 <td width="58%" valign="top">
 <b>Watch Nxt</b> is a modern, open-source Android app for discovering, organizing, and <b>tracking movies, TV series, and anime</b>.<br/><br/>
 Built with Kotlin &amp; Jetpack Compose with <b>Liquid &amp; Frosted Obsidian Glass</b>, smooth spring motion, and zero clutter.<br/><br/>
-<b>In short:</b> one library for everything you watch — on your phone, on your TV, and everywhere in between.
+<b>In short:</b> one library for everything you watch — on your phone, on your TV, and everywhere in between.<br/><br/>
+<b>Credit:</b> Watch Nxt is a rebranded build of <b>Euthopiar</b>, the original app by <a href="https://github.com/TheARCreactorGUY">TheARCreactorGUY</a>. All credit for the app, design and code goes to the original developer.
 </td>
 <td width="42%" valign="top">
 <h3>At a glance</h3>
@@ -199,7 +200,7 @@ Built with Kotlin &amp; Jetpack Compose with <b>Liquid &amp; Frosted Obsidian Gl
 
 <br/>
 
-Yes! All discovery, tracking, watchlist, sync, and companion features are 100% free and ad-free. Optional donations help cover project costs and unlock cosmetic supporter badges, avatars, scenes, and app icons.
+Yes! All discovery, tracking, watchlist, sync, and companion features are 100% free and ad-free. Watch Nxt itself takes no donations — if you want to support the app, please back the original developer, [TheARCreactorGUY](https://github.com/TheARCreactorGUY).
 
 </details>
 
@@ -240,30 +241,25 @@ Yes. Sign in inside Settings to sync watchlists, episode progress, custom lists,
 
 <br/>
 
-## ☕ Support the Project
+## ☕ Support the Original Developer
 
-Watch Nxt is **free and open source**, with zero ads or paywalled tracking features. If you enjoy using it, sponsoring or buying a coffee helps cover project costs and keeps both Mobile and Android TV growing!
+Watch Nxt does not collect donations. Every feature is **free, ad-free and unlocked** in this rebranded build, and all credit belongs to the original developer.
 
-<p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=19&duration=3000&pause=900&color=B76E79&center=true&vCenter=true&width=720&lines=Free+and+open+source.+Zero+ads.;Every+feature+stays+unlocked.;A+coffee+keeps+it+growing." alt="Animated support line"/>
-</p>
+**Euthopiar** — the app Watch Nxt is built from — is created and maintained by **[@TheARCreactorGUY](https://github.com/TheARCreactorGUY)**. If you want to support the work, please do it at the original project, not here.
 
 <div align="center">
 
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-B76E79?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=221B1E)](https://github.com/sponsors/TheARCreactorGUY)
-[![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF8A00?style=for-the-badge&logo=kofi&logoColor=white&labelColor=221B1E)](https://ko-fi.com/thearcreactorguy)
+[![Original Repo](https://img.shields.io/badge/Euthopiar-Original%20Project-B76E79?style=for-the-badge&logo=github&logoColor=white&labelColor=221B1E)](https://github.com/TheARCreactorGUY/Euthopiar)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-TheARCreactorGUY-8E949C?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=221B1E)](https://github.com/sponsors/TheARCreactorGUY)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-thearcreactorguy-FF8A00?style=for-the-badge&logo=kofi&logoColor=white&labelColor=221B1E)](https://ko-fi.com/thearcreactorguy)
 
 <br/><br/>
 
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X6W22CJH5X)
-
-<br/><br/>
-
-<a href="https://ko-fi.com/X6W22CJH5X"><img src="screenshots/kofi-qr.png" width="180" alt="Ko-fi QR code"/></a>
+<a href="https://ko-fi.com/X6W22CJH5X"><img src="screenshots/kofi-qr.png" width="180" alt="Ko-fi QR code for the original developer"/></a>
 
 <br/>
 
-<sub>Scan the Ko-fi QR code or pick your preferred platform above.</sub>
+<sub>Every link and the QR code above belong to the original developer, TheARCreactorGUY.</sub>
 
 </div>
 
@@ -271,7 +267,7 @@ Watch Nxt is **free and open source**, with zero ads or paywalled tracking featu
 
 ## ⭐ Star the Repo
 
-Can't donate? A **star ⭐** is free and helps others discover Watch Nxt!
+Can't support the original developer right now? A **star ⭐** on this repo is free and still helps people find Watch Nxt.
 
 <div align="center">
 
