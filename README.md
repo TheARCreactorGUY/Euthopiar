@@ -1,66 +1,86 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:E50914,50:8A0710,100:141414&height=230&section=header&text=EUTHOPIAR&fontSize=76&fontColor=ffffff&fontAlignY=38&desc=Movies%20%C2%B7%20Series%20%C2%B7%20Anime%20%E2%80%94%20track%20everything%20in%20one%20place&descAlignY=60&descSize=20&animation=fadeIn" width="100%" alt="Euthopiar banner"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:C9CCD1,50:B76E79,100:FF8A00&height=230&section=header&text=WATCH%20NXT&fontSize=76&fontColor=221B1E&fontAlignY=38&desc=Movies%20%C2%B7%20Series%20%C2%B7%20Anime%20%E2%80%94%20track%20everything%20in%20one%20place&descAlignY=60&descSize=20&animation=fadeIn" width="100%" alt="Watch Nxt banner"/>
 
 <br/>
 
-<img src="screenshots/logo.jpg" width="136" alt="Euthopiar logo"/>
+<img src="screenshots/logo.jpg" width="136" alt="Watch Nxt logo"/>
 
 <br/>
 
-<a href="https://github.com/TheARCreactorGUY/Euthopiar/releases/latest">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&duration=2800&pause=900&color=E50914&center=true&vCenter=true&width=640&lines=Track+smarter.+Discover+more.;Obsidian+Glass+UI.+Zero+clutter.;Movies.+Series.+Anime.+8+Languages.;Your+watchlist%2C+everywhere." alt="Typing animation"/>
+<a href="https://github.com/saintcpmshop-source/Watch-Nxt/releases/latest">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&duration=2800&pause=900&color=FF8A00&center=true&vCenter=true&width=640&lines=Track+smarter.+Discover+more.;Obsidian+Glass+UI.+Zero+clutter.;Movies.+Series.+Anime.+8+Languages.;Your+watchlist%2C+everywhere." alt="Typing animation"/>
 </a>
 
 <br/><br/>
 
-[![Latest Release](https://img.shields.io/badge/Release-v1.9.11-E50914?style=for-the-badge&logo=github&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
-[![Platform](https://img.shields.io/badge/Android-Available-3DDC84?style=for-the-badge&logo=android&logoColor=3DDC84&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
-[![Android TV](https://img.shields.io/badge/Android%20TV-Available-0A84FF?style=for-the-badge&logo=androidtv&logoColor=0A84FF&labelColor=141414)](https://github.com/TheARCreactorGUY/EuthopiarTV)
-[![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=7F52FF&labelColor=141414)](https://kotlinlang.org/)
+[![Latest Release](https://img.shields.io/badge/Release-v1.9.11-B76E79?style=for-the-badge&logo=github&logoColor=white&labelColor=221B1E)](https://github.com/saintcpmshop-source/Watch-Nxt/releases/latest)
+[![Platform](https://img.shields.io/badge/Android-Available-FF8A00?style=for-the-badge&logo=android&logoColor=FF8A00&labelColor=221B1E)](https://github.com/saintcpmshop-source/Watch-Nxt/releases/latest)
+[![Android TV](https://img.shields.io/badge/Android%20TV-Available-B76E79?style=for-the-badge&logo=androidtv&logoColor=B76E79&labelColor=221B1E)](https://github.com/saintcpmshop-source/Watch-Nxt)
+[![Kotlin](https://img.shields.io/badge/Kotlin-100%25-B76E79?style=for-the-badge&logo=kotlin&logoColor=white&labelColor=8E949C)](https://kotlinlang.org/)
 
 <br/>
 
-![Stars](https://img.shields.io/github/stars/TheARCreactorGUY/Euthopiar?style=flat-square&logo=github&color=E50914&labelColor=141414)
-![Forks](https://img.shields.io/github/forks/TheARCreactorGUY/Euthopiar?style=flat-square&logo=github&color=E50914&labelColor=141414)
-![Downloads](https://img.shields.io/github/downloads/TheARCreactorGUY/Euthopiar/total?style=flat-square&color=E50914&labelColor=141414)
-![Issues](https://img.shields.io/github/issues/TheARCreactorGUY/Euthopiar?style=flat-square&color=E50914&labelColor=141414)
-![Last Commit](https://img.shields.io/github/last-commit/TheARCreactorGUY/Euthopiar?style=flat-square&color=E50914&labelColor=141414)
+![Stars](https://img.shields.io/github/stars/saintcpmshop-source/Watch-Nxt?style=flat-square&logo=github&color=B76E79&labelColor=221B1E)
+![Forks](https://img.shields.io/github/forks/saintcpmshop-source/Watch-Nxt?style=flat-square&logo=github&color=B76E79&labelColor=221B1E)
+![Downloads](https://img.shields.io/github/downloads/saintcpmshop-source/Watch-Nxt/total?style=flat-square&color=FF8A00&labelColor=221B1E)
+![Issues](https://img.shields.io/github/issues/saintcpmshop-source/Watch-Nxt?style=flat-square&color=FF8A00&labelColor=221B1E)
+![Last Commit](https://img.shields.io/github/last-commit/saintcpmshop-source/Watch-Nxt?style=flat-square&color=C9CCD1&labelColor=221B1E)
 
 <br/><br/>
 
-[![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-v1.9.11-E50914?style=for-the-badge&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
-[![All Releases](https://img.shields.io/badge/📦%20%20ALL%20RELEASES-Browse-24292F?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases)
-[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
-[![Support](https://img.shields.io/badge/Support-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=FF424D&labelColor=141414)](https://www.patreon.com/Euthopiar)
+[![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-v1.9.11-FF8A00?style=for-the-badge&logoColor=221B1E&labelColor=221B1E)](https://github.com/saintcpmshop-source/Watch-Nxt/releases/latest)
+[![All Releases](https://img.shields.io/badge/📦%20%20ALL%20RELEASES-Browse-8E949C?style=for-the-badge&labelColor=221B1E)](https://github.com/saintcpmshop-source/Watch-Nxt/releases)
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-B76E79?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=221B1E)](https://github.com/sponsors/TheARCreactorGUY)
 
 </div>
 
 <br/>
 
-<p align="center">
-  <a href="#-screenshots">Screenshots</a> ·
-  <a href="#-features">Features</a> ·
-  <a href="#-install-in-60-seconds">Install</a> ·
-  <a href="#-build-from-source">Build</a> ·
-  <a href="#-roadmap">Roadmap</a> ·
-  <a href="#-faq">FAQ</a> ·
-  <a href="#-support-the-project">Sponsor</a>
-</p>
+## 🧭 Jump Straight In
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=0:E50914,100:141414&height=3&section=header" width="100%" alt="divider"/>
+<table align="center">
+<tr>
+<td align="center" width="33%">🎬<br/><a href="#-what-is-watch-nxt"><b>Overview</b></a></td>
+<td align="center" width="33%">📸<br/><a href="#-screenshots"><b>Screenshots</b></a></td>
+<td align="center" width="33%">✨<br/><a href="#-features"><b>Features</b></a></td>
+</tr>
+<tr>
+<td align="center" width="33%">⚡<br/><a href="#-install-in-60-seconds"><b>Install</b></a></td>
+<td align="center" width="33%">📱<br/><a href="#-platform-availability"><b>Platforms</b></a></td>
+<td align="center" width="33%">🗺️<br/><a href="#-roadmap"><b>Roadmap</b></a></td>
+</tr>
+<tr>
+<td align="center" width="33%">❓<br/><a href="#-faq"><b>FAQ</b></a></td>
+<td align="center" width="33%">☕<br/><a href="#-support-the-project"><b>Sponsor</b></a></td>
+<td align="center" width="33%">⭐<br/><a href="#-star-the-repo"><b>Star</b></a></td>
+</tr>
+</table>
 
-## 🎬 What is Euthopiar?
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:B76E79,50:C9CCD1,100:FF8A00&height=3&section=header" width="100%" alt="divider"/>
 
-> **Euthopiar** is a modern, open-source Android app for discovering, organizing, and **tracking movies, TV series, and anime**.
-> Built with Kotlin & Jetpack Compose with **Liquid & Frosted Obsidian Glass**, smooth spring motion, and zero clutter.
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:B76E79,50:C9CCD1,100:FF8A00&height=46&section=header&text=WATCH%20NXT%20%C2%B7%20MOVIES%20%C2%B7%20SERIES%20%C2%B7%20ANIME&fontSize=18&fontColor=221B1E&animation=twinkling" width="100%" alt="Watch Nxt animated band"/>
+
+</div>
+
+## 🎬 What is Watch Nxt?
 
 <table>
 <tr>
-<td align="center" valign="top" width="25%"><h3>🎞️</h3><b>Movies</b><br/><sub>Explore releases, lists &amp; film ratings</sub></td>
-<td align="center" valign="top" width="25%"><h3>📺</h3><b>Series</b><br/><sub>Every season &amp; episode, cleanly tracked</sub></td>
-<td align="center" valign="top" width="25%"><h3>🌸</h3><b>Anime</b><br/><sub>Dedicated seasonal catalog &amp; progress tracking</sub></td>
-<td align="center" valign="top" width="25%"><h3>🔄</h3><b>Sync</b><br/><sub>Keep your library aligned across devices</sub></td>
+<td width="58%" valign="top">
+<b>Watch Nxt</b> is a modern, open-source Android app for discovering, organizing, and <b>tracking movies, TV series, and anime</b>.<br/><br/>
+Built with Kotlin &amp; Jetpack Compose with <b>Liquid &amp; Frosted Obsidian Glass</b>, smooth spring motion, and zero clutter.<br/><br/>
+<b>In short:</b> one library for everything you watch — on your phone, on your TV, and everywhere in between.
+</td>
+<td width="42%" valign="top">
+<h3>At a glance</h3>
+🎞️ <b>Movies</b> — releases, lists &amp; film ratings<br/>
+📺 <b>Series</b> — every season &amp; episode, cleanly tracked<br/>
+🌸 <b>Anime</b> — seasonal catalog &amp; progress tracking<br/>
+🔄 <b>Sync</b> — library aligned across devices
+</td>
 </tr>
 </table>
 
@@ -68,13 +88,25 @@
 
 ## 📸 Screenshots
 
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=19&duration=3000&pause=900&color=C9CCD1&center=true&vCenter=true&width=720&lines=Editorial+Home+%E2%80%A2+Discover+%E2%80%A2+Trending;Details+%E2%80%A2+Search+%E2%80%A2+Library" alt="Animated screenshots line"/>
+</p>
+
 <div align="center">
 
-| 🏠 Editorial Home | ✨ Discover | 🔥 Trending & Top 10 |
-|:---:|:---:|:---:|
-| <img src="screenshots/home.jpg" width="245" alt="Home"/> | <img src="screenshots/discover.jpg" width="245" alt="Discover"/> | <img src="screenshots/trending.jpg" width="245" alt="Trending"/> |
-| **🎞️ Details & Cast** | **🔍 Smart Search** | **📚 Library & Lists** |
-| <img src="screenshots/details.jpg" width="245" alt="Details"/> | <img src="screenshots/search.jpg" width="245" alt="Search"/> | <img src="screenshots/library.jpg" width="245" alt="Library"/> |
+<img src="screenshots/home.jpg" width="31%" alt="Editorial Home"/>
+<img src="screenshots/discover.jpg" width="31%" alt="Discover"/>
+<img src="screenshots/trending.jpg" width="31%" alt="Trending & Top 10"/>
+
+<sub><b>🏠 Editorial Home</b> &nbsp;·&nbsp; <b>✨ Discover</b> &nbsp;·&nbsp; <b>🔥 Trending &amp; Top 10</b></sub>
+
+<br/><br/>
+
+<img src="screenshots/details.jpg" width="31%" alt="Details & Cast"/>
+<img src="screenshots/search.jpg" width="31%" alt="Smart Search"/>
+<img src="screenshots/library.jpg" width="31%" alt="Library & Lists"/>
+
+<sub><b>🎞️ Details &amp; Cast</b> &nbsp;·&nbsp; <b>🔍 Smart Search</b> &nbsp;·&nbsp; <b>📚 Library &amp; Lists</b></sub>
 
 </div>
 
@@ -84,42 +116,19 @@
 
 <table>
 <tr>
-<td width="50%" valign="top">
-
-### 🏠 Editorial Home & Top 10
-Full-bleed **Hero Carousel** with vertical rail indicators, live **Continue Tracking** progress rows, regional **Snap Wheel** filters, and **Top 10 Today** highlights.
-
-### ✨ Mood-Based Discovery
-Curated seasonal discovery helps you pick what to track next — filter by mood, genre, release year, or regional charts in seconds.
-
-### 🔍 Fast Search & Filtering
-Instant search across Movies, Series, and Anime with genre and year filters, clean titles, and zero duplicate clutter.
-
-### 🎞️ Rich Details, Ratings & Trailers
-**IMDb** & **Rotten Tomatoes** ratings, full cast profiles, episode guides, related titles, and official trailer previews.
-
-### 🎨 Personalization & Glass UI
-Switch between liquid and frosted glass styles, customize launcher icons, tune motion preferences, and tailor your library layout.
-
-</td>
-<td width="50%" valign="top">
-
-### 🌍 Multi-Language (8 Languages)
-Native UI support across **English**, **Hindi**, **Spanish**, **Portuguese (BR)**, **Arabic (RTL)**, **French**, **Indonesian**, and **Turkish** with instant in-app switching.
-
-### ☁️ Cloud, Trakt & Simkl Tracking Sync
-Sync your **watch history, episode progress, watchlists, custom lists, and preferences** across devices with account sync plus two-way **Trakt.tv** and **Simkl** tracking.
-
-### 📚 Custom Lists & Profiles
-Organize your library into personal collections with multi-profile support, PIN lock, and Kid-Safe mode for the whole household.
-
-### 📺 Phone ↔ Android TV Companion
-Pair with **[Euthopiar TV](https://github.com/TheARCreactorGUY/EuthopiarTV)** over local Wi-Fi for remote navigation, phone keyboard input, and synced tracking lists.
-
-### 🏆 Supporters Wall & Cosmetics
-Optional supporter cosmetics (avatars, animated profile scenes, and launcher icons) plus an honor roll recognizing community backers.
-
-</td>
+<td align="center" width="33%" valign="top"><h3>🏠</h3><b>Editorial Home &amp; Top 10</b><br/><sub>Hero carousel with vertical rail indicators, live Continue Tracking rows and Top 10 Today highlights.</sub></td>
+<td align="center" width="33%" valign="top"><h3>✨</h3><b>Mood-Based Discovery</b><br/><sub>Filter by mood, genre, release year or regional charts and pick what to track next in seconds.</sub></td>
+<td align="center" width="33%" valign="top"><h3>🔍</h3><b>Fast Search &amp; Filtering</b><br/><sub>Instant search across movies, series and anime with clean titles and zero duplicate clutter.</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%" valign="top"><h3>🎞️</h3><b>Rich Details &amp; Trailers</b><br/><sub>IMDb and Rotten Tomatoes ratings, full cast profiles, episode guides and official trailers.</sub></td>
+<td align="center" width="33%" valign="top"><h3>🎨</h3><b>Personalization &amp; Glass UI</b><br/><sub>Liquid or frosted glass styles, custom launcher icons, motion preferences and layout control.</sub></td>
+<td align="center" width="33%" valign="top"><h3>🌍</h3><b>Multi-Language (8)</b><br/><sub>English, Hindi, Spanish, Portuguese (BR), Arabic (RTL), French, Indonesian and Turkish.</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%" valign="top"><h3>☁️</h3><b>Cloud, Trakt &amp; Simkl Sync</b><br/><sub>Watch history, episode progress, custom lists and preferences synced across devices.</sub></td>
+<td align="center" width="33%" valign="top"><h3>📚</h3><b>Custom Lists &amp; Profiles</b><br/><sub>Personal collections, multi-profile support, PIN lock and Kid-Safe mode for the household.</sub></td>
+<td align="center" width="33%" valign="top"><h3>📺</h3><b>Phone ↔ TV Companion</b><br/><sub>Pair over local Wi-Fi for remote navigation, keyboard input and synced tracking lists.</sub></td>
 </tr>
 </table>
 
@@ -127,12 +136,26 @@ Optional supporter cosmetics (avatars, animated profile scenes, and launcher ico
 
 ## ⚡ Install in 60 Seconds
 
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=19&duration=3000&pause=900&color=FF8A00&center=true&vCenter=true&width=720&lines=Download+the+APK;Allow+the+install;Pick+your+setup;Start+tracking" alt="Animated install steps"/>
+</p>
+
 <table>
 <tr>
-<td align="center" valign="top" width="25%"><h3>1️⃣</h3><b>Download APK</b><br/><sub>Open the <a href="https://github.com/TheARCreactorGUY/Euthopiar/releases/latest">Latest Release</a> and grab the <code>.apk</code></sub></td>
-<td align="center" valign="top" width="25%"><h3>2️⃣</h3><b>Allow Install</b><br/><sub>Tap the file &amp; allow <i>“Install unknown apps”</i></sub></td>
-<td align="center" valign="top" width="25%"><h3>3️⃣</h3><b>Quick Setup</b><br/><sub>Pick language, profile, regions &amp; glass style</sub></td>
-<td align="center" valign="top" width="25%"><h3>4️⃣</h3><b>Start Tracking</b><br/><sub>Build your watchlist &amp; sync with Trakt or Simkl</sub></td>
+<td align="center" width="8%"><h3>1️⃣</h3></td>
+<td valign="middle"><b>Download the APK</b> — open the <a href="https://github.com/saintcpmshop-source/Watch-Nxt/releases/latest">Latest Release</a> and grab the <code>.apk</code>.</td>
+</tr>
+<tr>
+<td align="center" width="8%"><h3>2️⃣</h3></td>
+<td valign="middle"><b>Allow the install</b> — tap the downloaded file and enable <i>“Install unknown apps”</i>.</td>
+</tr>
+<tr>
+<td align="center" width="8%"><h3>3️⃣</h3></td>
+<td valign="middle"><b>Quick setup</b> — pick your language, profile, regions and glass style.</td>
+</tr>
+<tr>
+<td align="center" width="8%"><h3>4️⃣</h3></td>
+<td valign="middle"><b>Start tracking</b> — build your watchlist and sync it with Trakt or Simkl.</td>
 </tr>
 </table>
 
@@ -140,7 +163,7 @@ Optional supporter cosmetics (avatars, animated profile scenes, and launcher ico
 
 <div align="center">
 
-[![Download Latest](https://img.shields.io/badge/⬇%20%20GET%20v1.9.11-Latest%20APK-E50914?style=for-the-badge&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
+[![Download Latest](https://img.shields.io/badge/⬇%20%20GET%20v1.9.11-Latest%20APK-FF8A00?style=for-the-badge&labelColor=221B1E)](https://github.com/saintcpmshop-source/Watch-Nxt/releases/latest)
 
 </div>
 
@@ -150,31 +173,8 @@ Optional supporter cosmetics (avatars, animated profile scenes, and launcher ico
 
 | Platform | Status | Download |
 |---|---|---|
-| 📱 **Android Mobile & Tablet** | ✅ **Live (`v1.9.11`)** | **[Get Mobile Release](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)** |
-| 📺 **Android TV / Google TV** | ✅ **Live (`v0.5.2-Beta`)** | **[Get TV Release](https://github.com/TheARCreactorGUY/EuthopiarTV/releases/latest)** · [TV Repo](https://github.com/TheARCreactorGUY/EuthopiarTV) |
-
-<br/>
-
-## 🛠️ Build From Source
-
-```bash
-git clone https://github.com/TheARCreactorGUY/Euthopiar.git
-cd Euthopiar
-./gradlew assembleDebug
-```
-
-> 📦 Your APK will be generated inside `app/build/outputs/apk/debug/`.
-
-<details>
-<summary><b>🧰 Build Requirements</b></summary>
-
-<br/>
-
-- Android Studio (latest stable recommended)
-- JDK 17+
-- Android SDK with API 35 platform installed
-
-</details>
+| 📱 **Android Mobile & Tablet** | ✅ **Live (`v1.9.11`)** | **[Get Mobile Release](https://github.com/saintcpmshop-source/Watch-Nxt/releases/latest)** |
+| 📺 **Android TV / Google TV** | ✅ **Live (`v0.5.2-Beta`)** | **[Get TV Release](https://github.com/saintcpmshop-source/Watch-Nxt/releases)** · [Watch Nxt Repo](https://github.com/saintcpmshop-source/Watch-Nxt) |
 
 <br/>
 
@@ -187,15 +187,15 @@ cd Euthopiar
 - [x] ☁️ Cloud, Trakt.tv & Simkl two-way tracking sync across Phone and TV
 - [x] 📺 **Android TV app** & local Wi-Fi **Phone ↔ TV Companion**
 - [x] 🏆 Supporters Wall & optional profile cosmetics
-- [ ] 💻 Desktop client (`Euthopiar Desktop`)
-- [ ] 💡 Your idea here — [open an issue](https://github.com/TheARCreactorGUY/Euthopiar/issues)!
+- [ ] 💻 Desktop client (`Watch Nxt Desktop`)
+- [ ] 💡 Your idea here — [open an issue](https://github.com/saintcpmshop-source/Watch-Nxt/issues)!
 
 <br/>
 
 ## ❓ FAQ
 
 <details>
-<summary><b>Is Euthopiar free?</b></summary>
+<summary><b>Is Watch Nxt free?</b></summary>
 
 <br/>
 
@@ -217,7 +217,7 @@ Yes. Sign in inside Settings to sync watchlists, episode progress, custom lists,
 
 <br/>
 
-**[Euthopiar TV](https://github.com/TheARCreactorGUY/EuthopiarTV)** is live now for Android TV, Google TV, and Fire TV! Desktop is planned next.
+**Watch Nxt TV** ships alongside the mobile release for Android TV, Google TV, and Fire TV. Desktop is planned next.
 
 </details>
 
@@ -226,7 +226,7 @@ Yes. Sign in inside Settings to sync watchlists, episode progress, custom lists,
 
 <br/>
 
-[Open an issue](https://github.com/TheARCreactorGUY/Euthopiar/issues) with steps to reproduce or your idea — contributions and bug reports are always welcome.
+[Open an issue](https://github.com/saintcpmshop-source/Watch-Nxt/issues) with steps to reproduce or your idea.
 
 </details>
 
@@ -234,27 +234,28 @@ Yes. Sign in inside Settings to sync watchlists, episode progress, custom lists,
 
 ## ⚠️ Disclaimer
 
-> Euthopiar is a **media discovery and tracking** application. It does **not** host, store, or distribute any media files. Please respect copyright laws in your jurisdiction.
+> Watch Nxt is a **media discovery and tracking** application. It does **not** host, store, or distribute any media files. Please respect copyright laws in your jurisdiction.
 >
-> *Euthopiar uses Trakt and TMDB metadata services but is not endorsed or certified by Trakt or TMDB.*
+> *Watch Nxt uses Trakt and TMDB metadata services but is not endorsed or certified by Trakt or TMDB.*
 
 <br/>
 
 ## ☕ Support the Project
 
-Euthopiar is **free and open source**, with zero ads or paywalled tracking features. If you enjoy using it, sponsoring or buying a coffee helps cover project costs and keeps both Mobile and Android TV growing!
+Watch Nxt is **free and open source**, with zero ads or paywalled tracking features. If you enjoy using it, sponsoring or buying a coffee helps cover project costs and keeps both Mobile and Android TV growing!
+
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=19&duration=3000&pause=900&color=B76E79&center=true&vCenter=true&width=720&lines=Free+and+open+source.+Zero+ads.;Every+feature+stays+unlocked.;A+coffee+keeps+it+growing." alt="Animated support line"/>
+</p>
 
 <div align="center">
 
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
-[![Patreon](https://img.shields.io/badge/Support-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=FF424D&labelColor=141414)](https://www.patreon.com/Euthopiar)
-[![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=FF5E5B&labelColor=141414)](https://ko-fi.com/thearcreactorguy)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-B76E79?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=221B1E)](https://github.com/sponsors/TheARCreactorGUY)
+[![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF8A00?style=for-the-badge&logo=kofi&logoColor=white&labelColor=221B1E)](https://ko-fi.com/thearcreactorguy)
 
 <br/><br/>
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X6W22CJH5X)
-&nbsp;&nbsp;
-<a href="https://www.patreon.com/Euthopiar?utm_medium=social&amp;utm_source=github&amp;utm_campaign=creatorshare_creator&amp;utm_content=join_link"><img src="https://c5.patreon.com/external/logo/become_a_patron_button.png" height="36" alt="Become a Patron on Patreon"/></a>
 
 <br/><br/>
 
@@ -270,12 +271,12 @@ Euthopiar is **free and open source**, with zero ads or paywalled tracking featu
 
 ## ⭐ Star the Repo
 
-Can't donate? A **star ⭐** is free and helps others discover Euthopiar!
+Can't donate? A **star ⭐** is free and helps others discover Watch Nxt!
 
 <div align="center">
 
-<a href="https://star-history.com/#TheARCreactorGUY/Euthopiar&Date">
-  <img src="https://api.star-history.com/svg?repos=TheARCreactorGUY/Euthopiar&type=Date&theme=dark" width="520" alt="Star History Chart"/>
+<a href="https://star-history.com/#saintcpmshop-source/Watch-Nxt&Date">
+  <img src="https://api.star-history.com/svg?repos=saintcpmshop-source/Watch-Nxt&type=Date&theme=dark" width="520" alt="Star History Chart"/>
 </a>
 
 </div>
@@ -284,6 +285,10 @@ Can't donate? A **star ⭐** is free and helps others discover Euthopiar!
 
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:141414,50:8A0710,100:E50914&height=140&section=footer&text=Made%20with%20%E2%9D%A4%EF%B8%8F%20by%20TheARCreactorGUY&fontSize=22&fontColor=ffffff&fontAlignY=70" width="100%" alt="footer"/>
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:FF8A00,50:B76E79,100:C9CCD1&height=46&section=header&text=%E2%98%85%20STAR%20WATCH%20NXT%20%E2%98%85&fontSize=18&fontColor=221B1E&animation=twinkling" width="100%" alt="Star Watch Nxt animated band"/>
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:FF8A00,50:B76E79,100:C9CCD1&height=140&section=footer&text=Made%20with%20%E2%9D%A4%EF%B8%8F%20for%20Watch%20Nxt&fontSize=22&fontColor=221B1E&fontAlignY=70&animation=twinkling" width="100%" alt="footer"/>
 
 </div>
